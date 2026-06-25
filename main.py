@@ -42,8 +42,13 @@ def proxy(target_port, prefix, path, method, query="", body=None, req_headers=No
             # Rewrite absolute paths in HTML
             if "text/html" in ct:
                 text = data.decode("utf-8", errors="replace")
+                # API paths with trailing slash: "/api/" → "/prefix/api/"
                 text = text.replace('"/api/', f'"{prefix}/api/')
                 text = text.replace("'/api/", f"'{prefix}/api/")
+                # API paths without trailing slash: '/api' → '/prefix/api'
+                text = text.replace('"/api"', f'"{prefix}/api"')
+                text = text.replace("'/api'", f"'{prefix}/api'")
+                # Upload paths
                 text = text.replace('"/uploads/', f'"{prefix}/uploads/')
                 data = text.encode("utf-8")
             return r.status, data, {k: v for k, v in r.headers.items() if k.lower() != "transfer-encoding"}
