@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>线索分配×阅读 人数分布热力图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #0f1117; color: #e4e6f0; padding: 32px; display: flex; justify-content: center; }
+  .container { max-width: 900px; width: 100%; }
+  h1 { font-size: 22px; margin-bottom: 6px; font-weight: 800; }
+  .subtitle { font-size: 13px; color: #8b8fa8; margin-bottom: 28px; }
+  
+  .heatmap { width: 100%; border-collapse: collapse; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,.5); }
+  .heatmap th, .heatmap td { padding: 14px 8px; text-align: center; font-size: 14px; font-weight: 600; border: 1px solid #2a2d3a; }
+  .heatmap th { background: #161822; color: #8b8fa8; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .heatmap .row-header { background: #161822; color: #a5b4fc; font-size: 13px; text-align: left; padding-left: 16px; min-width: 90px; }
+  .heatmap td { transition: all 0.2s; }
+  .heatmap td:hover { transform: scale(1.08); box-shadow: 0 0 12px rgba(129,140,248,.4); z-index: 1; position: relative; border-radius: 4px; }
+  .cell-zero { color: #3a3d50; }
+
+  /* Insights */
+  .insights { display: flex; gap: 16px; margin-top: 28px; flex-wrap: wrap; }
+  .insight-card { flex: 1; min-width: 200px; background: #161822; border: 1px solid #2a2d3a; border-radius: 10px; padding: 18px; }
+  .insight-card .ic-num { font-size: 32px; font-weight: 800; }
+  .insight-card .ic-label { font-size: 12px; color: #8b8fa8; margin-top: 4px; }
+  .insight-card .ic-detail { font-size: 11px; color: #5a5e76; margin-top: 6px; }
+
+  /* Legend */
+  .legend { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-size: 12px; color: #8b8fa8; }
+  .legend-bar { height: 14px; width: 200px; border-radius: 4px; background: linear-gradient(to right, #1e3a5f, #2563eb, #818cf8, #f59e0b, #ef4444); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>线索分配 × 阅读 人数分布热力图</h1>
+  <div class="subtitle">行=分配数量区间 | 列=阅读数量区间 | 颜色越深=人数越多</div>
+
+  <table class="heatmap" id="heatmap"></table>
+
+  <div class="legend">
+    <span>少</span><div class="legend-bar"></div><span>多</span>
+    <span style="margin-left:12px">单位：人</span>
+  </div>
+
+  <div class="insights" id="insights"></div>
+</div>
+
+<script>
+const rows = [
+  { label: '0条', data: [57,  0,  0,  0,  0,  0,  0] },
+  { label: '1～100', data: [45, 26,  1,  2,  0,  0,  0] },
+  { label: '101～300', data: [65, 35, 12, 10,  6,  5, 15] },
+  { label: '301～500', data: [81, 93, 39, 22, 20, 14, 57] },
+  { label: '500+', data: [165,202, 74, 62, 45, 36,286] },
+];
+const cols = ['0条','1～10','11～20','21～30','31～40','41～50','50+'];
+
+// Collect all values for color scaling
+const allVals = rows.flatMap(r => r.data);
+const maxVal = Math.max(...allVals);
+
+function colorFor(val, max) {
+  if (val === 0) return 'transparent';
+  const ratio = val / max;
+  // Blue (cold) → Purple → Orange → Red (hot)
+  const r = Math.round(30 + ratio * 225);
+  const g = Math.round(60 + ratio * 80);
+  const b = Math.round(180 - ratio * 170);
+  return `rgb(${r},${g},${b})`;
+}
+
+function textColor(val, max) {
+  return val > max * 0.35 ? '#fff' : '#e4e6f0';
+}
+
+let totalPeople = 0;
+const rowTotals = [];
+const colTotals = new Array(cols.length).fill(0);
+
+for (const row of rows) {
+  let rt = 0;
+  for (let i = 0; i < row.data.length; i++) {
+    rt += row.data[i];
+    colTotals[i] += row.data[i];
+  }
+  rowTotals.push(rt);
+  totalPeople += rt;
+}
+
+let html = '<thead><tr><th></th>' + cols.map(c => `<th>${c}</th>`).join('') + '<th style="color:#a5b4fc">合计</th></tr></thead><tbody>';
+
+for (let ri = 0; ri < rows.length; ri++) {
+  html += `<tr><td class="row-header">${rows[ri].label}</td>`;
+  for (let ci = 0; ci < cols.length; ci++) {
+    const v = rows[ri].data[ci];
+    html += `<td class="${v === 0 ? 'cell-zero' : ''}" style="background:${colorFor(v, maxVal)};color:${v > 0 ? textColor(v, maxVal) : '#3a3d50'}">${v || '—'}</td>`;
+  }
+  html += `<td style="background:#161822;color:#fbbf24;font-weight:800">${rowTotals[ri]}</td>`;
+  html += '</tr>';
+}
+// Column totals row
+html += '<tr style="border-top:2px solid #2a2d3a">';
+html += '<td class="row-header" style="color:#fbbf24;font-weight:800">合计</td>';
+for (let ci = 0; ci < cols.length; ci++) {
+  html += `<td style="background:#161822;color:#fbbf24;font-weight:800">${colTotals[ci]}</td>`;
+}
+html += `<td style="background:#1a1d2a;color:#fbbf24;font-size:16px;font-weight:900">${totalPeople}</td>`;
+html += '</tr></tbody>';
+
+document.getElementById('heatmap').innerHTML = html;
+
+// Insights
+const allocated0 = rowTotals[0];
+const read0total = colTotals[0];
+const highBoth = rows[4].data[6]; // 500+ alloc, 50+ read
+const highAllocLowRead = rows[4].data[1]; // 500+ alloc, 1-10 read
+
+document.getElementById('insights').innerHTML = `
+  <div class="insight-card">
+    <div class="ic-num" style="color:#818cf8">${totalPeople}</div>
+    <div class="ic-label">总人数</div>
+    <div class="ic-detail">覆盖所有分配×阅读组合</div>
+  </div>
+  <div class="insight-card">
+    <div class="ic-num" style="color:#f59e0b">${highBoth}</div>
+    <div class="ic-label">最集中区间</div>
+    <div class="ic-detail">分配500+ 且 阅读50+</div>
+  </div>
+  <div class="insight-card">
+    <div class="ic-num" style="color:#ef4444">${allocated0}</div>
+    <div class="ic-label">零分配人数</div>
+    <div class="ic-detail">收到0条线索，占比${Math.round(allocated0/totalPeople*100)}%</div>
+  </div>
+  <div class="insight-card">
+    <div class="ic-num" style="color:#34d399">${(totalPeople-read0total-colTotals[1])}</div>
+    <div class="ic-label">有阅读行为</div>
+    <div class="ic-detail">阅读>10条的人数（有实际转化）</div>
+  </div>
+`;
+</script>
+</body>
+</html>

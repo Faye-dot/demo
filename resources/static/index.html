@@ -1,0 +1,1921 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>资源集 v2 — Resource Set Manager</title>
+<style>
+  :root {
+    --bg: #f8f9fc;
+    --surface: #ffffff;
+    --border: #e5e7ee;
+    --text: #1a1a2e;
+    --text-secondary: #6b7280;
+    --text-muted: #9ca3af;
+    --primary: #6366f1;
+    --primary-light: #eef2ff;
+    --danger: #ef4444;
+    --danger-light: #fef2f2;
+    --success: #10b981;
+    --success-light: #ecfdf5;
+    --warning: #f59e0b;
+    --warning-light: #fffbeb;
+    --combo: #7c3aed;
+    --combo-light: #f5f3ff;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+    --shadow-lg: 0 10px 40px rgba(0,0,0,.1);
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+    --transition: 0.2s cubic-bezier(.4,0,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+    background: var(--bg); color: var(--text);
+    height: 100vh; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { display: flex; flex-direction: column; height: 100vh; }
+
+  /* Tab Bar */
+  .tab-bar {
+    display: flex; align-items: center;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    box-shadow: var(--shadow); z-index: 10; padding: 0 24px;
+  }
+  .tab-btn {
+    padding: 14px 20px; border: none; background: transparent;
+    font-size: 14px; font-weight: 500; color: var(--text-secondary);
+    cursor: pointer; transition: all var(--transition);
+    border-bottom: 2px solid transparent;
+    display: flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .tab-btn:hover { color: var(--text); background: var(--bg); }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+  .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+  .tab-content.active { display: flex; }
+
+  /* ===== Tab 1: 资源浏览 ===== */
+  .browse-layout { display: flex; flex: 1; overflow: hidden; }
+  .panel { display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+  .panel-left { width: 220px; min-width: 220px; flex-shrink: 0; }
+  .panel-center { width: 420px; min-width: 420px; flex-shrink: 0; }
+  .panel-right { flex: 1; border-right: none; }
+  .panel-header {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .panel-header h3 { font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .panel-body { flex: 1; overflow-y: auto; padding: 10px; }
+
+  .lib-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: all var(--transition);
+    font-size: 14px; user-select: none;
+  }
+  .lib-item:hover { background: var(--bg); }
+  .lib-item.active { background: var(--primary-light); font-weight: 600; }
+  .lib-item .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  .lib-filter-row {
+    display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0;
+  }
+  .lib-filter-chip {
+    display: flex; align-items: center; gap: 4px;
+    padding: 3px 10px; border-radius: 20px; font-size: 11px;
+    cursor: pointer; user-select: none; transition: all var(--transition);
+    border: 1px solid var(--border); background: var(--surface); white-space: nowrap;
+  }
+  .lib-filter-chip:hover { border-color: var(--primary); }
+  .lib-filter-chip.checked { background: var(--primary-light); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+  .lib-filter-chip .chip-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+
+  .search-box {
+    width: 100%; padding: 10px 14px;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    font-size: 14px; outline: none; transition: border var(--transition);
+    background: var(--bg);
+  }
+  .search-box:focus { border-color: var(--primary); background: var(--surface); }
+  .results-count { font-size: 12px; color: var(--text-muted); padding: 4px 0; }
+
+  .resource-card {
+    padding: 12px 14px; border-radius: var(--radius-sm);
+    cursor: pointer; transition: all var(--transition);
+    border: 1px solid transparent; position: relative;
+  }
+  .resource-card + .resource-card { border-top: 1px solid var(--border); }
+  .resource-card:hover { background: var(--bg); }
+  .resource-card.selected { background: var(--primary-light); border-color: var(--primary); }
+  .resource-card .rc-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .resource-card .rc-title { font-size: 14px; font-weight: 600; line-height: 1.4; }
+  .resource-card .rc-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .resource-card .rc-desc {
+    font-size: 12px; color: var(--text-secondary);
+    margin-top: 6px; display: -webkit-box;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.5;
+  }
+  .resource-card .rc-preview {
+    display: none; font-size: 11px; color: var(--text-secondary);
+    margin-top: 8px; padding: 8px; background: var(--bg);
+    border-radius: 4px; line-height: 1.5;
+    -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .resource-card:hover .rc-preview { display: -webkit-box; }
+
+  .add-btn {
+    width: 28px; height: 28px; border-radius: 50%;
+    border: none; background: var(--primary); color: white;
+    font-size: 18px; cursor: pointer; display: flex;
+    align-items: center; justify-content: center;
+    transition: all var(--transition); flex-shrink: 0; line-height: 1;
+  }
+  .add-btn:hover { transform: scale(1.1); box-shadow: 0 2px 8px rgba(99,102,241,.4); }
+  .add-btn.added { background: var(--success); }
+
+  .set-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: var(--radius-sm);
+    background: var(--surface); border: 1px solid var(--border);
+    margin-bottom: 6px; transition: all var(--transition);
+  }
+  .set-item:hover { border-color: var(--primary); box-shadow: var(--shadow); }
+  .set-item .drag-handle { color: var(--text-muted); cursor: grab; font-size: 16px; flex-shrink: 0; }
+  .set-item .si-index {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--bg); display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--text-muted); flex-shrink: 0;
+  }
+  .set-item .si-info { flex: 1; min-width: 0; }
+  .set-item .si-title { font-size: 14px; font-weight: 600; cursor: pointer; }
+  .set-item .si-lib { font-size: 11px; color: var(--text-muted); }
+  .set-empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; height: 100%; color: var(--text-muted); gap: 8px;
+  }
+  .set-empty .icon { font-size: 48px; opacity: .5; }
+
+  .type-badge {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    font-weight: 600; white-space: nowrap; flex-shrink: 0;
+  }
+  .type-badge.resource { background: #eef2ff; color: #4f46e5; }
+  .type-badge.combination { background: var(--combo-light); color: var(--combo); }
+
+  .remove-btn {
+    width: 24px; height: 24px; border-radius: 50%; border: none;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    font-size: 16px; display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition); flex-shrink: 0;
+  }
+  .remove-btn:hover { background: var(--danger-light); color: var(--danger); }
+
+  /* ===== Tab 2 & 3: Management Lists ===== */
+  .mgmt-page { display: flex; flex-direction: column; flex: 1; overflow: hidden; }
+  .mgmt-toolbar {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: var(--surface); display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .mgmt-toolbar h2 { font-size: 18px; font-weight: 700; }
+  .mgmt-toolbar .toolbar-right { display: flex; gap: 8px; align-items: center; }
+  .mgmt-table-wrap { flex: 1; overflow: auto; padding: 0 24px 16px; }
+  table.mgmt-table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: var(--surface); border-radius: var(--radius);
+    overflow: hidden; box-shadow: var(--shadow);
+  }
+  table.mgmt-table thead { background: var(--bg); }
+  table.mgmt-table th {
+    padding: 12px 16px; text-align: left; font-weight: 600;
+    color: var(--text-secondary); font-size: 12px; white-space: nowrap;
+    border-bottom: 2px solid var(--border);
+  }
+  table.mgmt-table td {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table.mgmt-table tbody tr:hover { background: var(--bg); }
+  table.mgmt-table .cell-name { font-weight: 600; max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+  table.mgmt-table .cell-scene { font-size: 12px; }
+  table.mgmt-table .cell-count { text-align: center; }
+  table.mgmt-table .cell-time { color: var(--text-muted); font-size: 12px; }
+  table.mgmt-table .cell-actions { display: flex; gap: 4px; }
+  table.mgmt-table .no-data { text-align: center; padding: 40px; color: var(--text-muted); }
+
+  .btn {
+    padding: 8px 16px; border-radius: var(--radius-xs); border: none;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all var(--transition);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: #4f46e5; }
+  .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: #e5e7ee; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { background: #dc2626; }
+  .btn-success { background: var(--success); color: white; }
+  .btn-xs { padding: 3px 8px; font-size: 11px; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-icon { width: 30px; height: 30px; padding: 0; justify-content: center; }
+
+  .select-sm {
+    padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-xs);
+    font-size: 13px; outline: none; background: var(--surface);
+  }
+  .select-sm:focus { border-color: var(--primary); }
+
+  /* ===== Modal ===== */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.4);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; backdrop-filter: blur(4px);
+    animation: fadeIn .15s ease;
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--surface); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    max-height: 88vh; display: flex; flex-direction: column;
+    animation: slideUp .2s ease; overflow: hidden;
+  }
+  .modal-lg { width: 800px; max-width: 94vw; }
+  .modal-md { width: 600px; max-width: 94vw; }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .modal-header {
+    padding: 18px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h2 { font-size: 17px; font-weight: 700; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: transparent; cursor: pointer; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); transition: all var(--transition);
+  }
+  .modal-close:hover { background: var(--bg); color: var(--text); }
+  .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+  .modal-footer {
+    padding: 16px 24px; border-top: 1px solid var(--border);
+    display: flex; justify-content: flex-end; gap: 8px;
+  }
+
+  .form-group { margin-bottom: 16px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  .form-group input, .form-group textarea, .form-group select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius-xs); font-size: 14px; font-family: inherit;
+  }
+  .form-group textarea { min-height: 80px; resize: vertical; }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+    outline: none; border-color: var(--primary);
+  }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; margin-bottom: 12px; }
+
+  /* Tag input */
+  .tag-input-wrap {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    border: 1px solid var(--border); border-radius: var(--radius-xs);
+    padding: 6px 8px; background: var(--surface); min-height: 38px;
+  }
+  .tag-input-wrap:focus-within { border-color: var(--primary); }
+  .tag-input-wrap input {
+    flex: 1; min-width: 100px; border: none; outline: none;
+    padding: 2px 4px; font-size: 13px; background: transparent;
+  }
+  .tag-chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 8px; border-radius: 12px;
+    background: var(--combo-light); color: var(--combo);
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+  }
+  .tag-chip .tag-x { cursor: pointer; font-weight: 700; opacity: 0.6; }
+  .tag-chip .tag-x:hover { opacity: 1; }
+
+  /* Combo builder: blocks */
+  .block-section {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 16px; margin-bottom: 16px;
+  }
+  .block-section .block-title {
+    font-size: 13px; font-weight: 700; color: var(--text);
+    margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .block-section .block-title::before { content: ''; width: 4px; height: 16px; background: var(--combo); border-radius: 2px; }
+
+  /* Resource slot rows */
+  .slot-row {
+    display: flex; align-items: center; gap: 8px; padding: 6px 0;
+  }
+  .slot-row .slot-num {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--combo-light); color: var(--combo);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .slot-row select {
+    padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: var(--radius-xs); font-size: 13px; font-family: inherit;
+    background: var(--surface); max-width: 180px;
+  }
+  .slot-row select:focus { outline: none; border-color: var(--combo); }
+  .slot-row .slot-resource {
+    flex: 1; min-width: 0; padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: var(--radius-xs);
+    font-size: 13px; background: var(--surface);
+    color: var(--text-muted); cursor: pointer;
+    display: flex; align-items: center; gap: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .slot-row .slot-resource.selected {
+    color: var(--text); border-color: var(--combo); background: var(--combo-light);
+  }
+  .slot-row .slot-resource:hover { border-color: var(--combo); }
+  .slot-row .slot-pick-btn {
+    width: 28px; height: 28px; border-radius: 6px;
+    border: 1px dashed var(--border); background: var(--surface);
+    color: var(--combo); font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition); flex-shrink: 0;
+  }
+  .slot-row .slot-pick-btn:hover { border-style: solid; background: var(--combo-light); }
+  .slot-row .slot-clear {
+    color: var(--text-muted); cursor: pointer; font-size: 14px; flex-shrink: 0;
+  }
+  .slot-row .slot-clear:hover { color: var(--danger); }
+
+  /* Popup overlay — lighter, for sub-modal */
+  .popup-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.3);
+    z-index: 1001; display: flex; align-items: center; justify-content: center;
+  }
+  .popup-panel {
+    background: var(--surface); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg); width: 600px; max-height: 80vh;
+    display: flex; flex-direction: column;
+  }
+  .popup-panel .popup-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 600; font-size: 14px;
+  }
+  .popup-panel .popup-body { flex: 1; overflow-y: auto; padding: 12px; }
+  .popup-panel .popup-footer { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Step wizard */
+  .step-indicator {
+    display: flex; gap: 0; justify-content: center; margin-bottom: 24px;
+  }
+  .step-dot {
+    display: flex; align-items: center; gap: 8px;
+  }
+  .step-dot .dot-circle {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    border: 2px solid var(--border); color: var(--text-muted);
+    background: var(--surface); transition: all var(--transition);
+  }
+  .step-dot .dot-circle.active { border-color: var(--primary); color: var(--primary); background: var(--primary-light); }
+  .step-dot .dot-circle.done { border-color: var(--success); color: white; background: var(--success); }
+  .step-dot .dot-label { font-size: 12px; color: var(--text-muted); }
+  .step-dot .dot-label.active { color: var(--primary); font-weight: 600; }
+  .step-line { width: 40px; height: 2px; background: var(--border); align-self: center; }
+  .step-line.done { background: var(--success); }
+
+  .step-content { display: none; }
+  .step-content.active { display: block; }
+
+  /* Type choice cards */
+  .type-choices { display: flex; gap: 16px; justify-content: center; padding: 20px 0; }
+  .type-card {
+    flex: 1; max-width: 280px; padding: 32px 24px;
+    border: 2px solid var(--border); border-radius: var(--radius);
+    text-align: center; cursor: pointer; transition: all var(--transition);
+  }
+  .type-card:hover { border-color: var(--primary); box-shadow: var(--shadow-lg); }
+  .type-card.selected { border-color: var(--primary); background: var(--primary-light); }
+  .type-card .tc-icon { font-size: 48px; margin-bottom: 12px; }
+  .type-card .tc-name { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  .type-card .tc-desc { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+
+  /* Resource picker in modal */
+  .picker-layout { display: flex; gap: 16px; min-height: 350px; max-height: 450px; }
+  .picker-left { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .picker-right { width: 250px; min-width: 250px; border: 1px solid var(--border); border-radius: var(--radius-sm); display: flex; flex-direction: column; }
+  .picker-right .pr-header {
+    padding: 12px 14px; border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 13px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .picker-right .pr-body { flex: 1; overflow-y: auto; padding: 8px; }
+  .picker-right .pr-empty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-muted); font-size: 13px; }
+  .picked-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; border-radius: 4px;
+    background: var(--primary-light); margin-bottom: 4px;
+    font-size: 13px; transition: all var(--transition);
+  }
+  .picked-item .pi-title { flex: 1; font-weight: 500; }
+  .picked-item .pi-remove {
+    color: var(--text-muted); cursor: pointer;
+    font-size: 14px; padding: 2px 4px;
+  }
+  .picked-item .pi-remove:hover { color: var(--danger); }
+  .picked-item.combo-item { background: var(--combo-light); }
+
+  .picker-resource {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px; border-radius: 4px; cursor: pointer;
+    transition: all var(--transition); font-size: 13px;
+  }
+  .picker-resource:hover { background: var(--bg); }
+  .picker-resource.selected { background: var(--primary-light); }
+  .picker-resource .pr-name { flex: 1; }
+  .picker-resource .pr-add {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: none; background: var(--primary); color: white;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 14px; transition: all var(--transition);
+  }
+  .picker-resource .pr-add.added { background: var(--success); }
+  .picker-resource .pr-preview-btn {
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 14px; padding: 2px 4px;
+  }
+  .picker-resource .pr-preview-btn:hover { color: var(--primary); }
+
+  /* Preview modal */
+  .preview-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .preview-meta-item { display: flex; flex-direction: column; gap: 2px; }
+  .preview-meta-item .label { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .5px; }
+  .preview-meta-item .value { font-size: 13px; font-weight: 500; }
+  .preview-content {
+    background: var(--bg); border-radius: var(--radius-sm);
+    padding: 16px; font-size: 13px; line-height: 1.8;
+    white-space: pre-wrap; color: var(--text-secondary);
+    max-height: 300px; overflow-y: auto;
+  }
+  .preview-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .preview-tag { font-size: 11px; padding: 4px 10px; border-radius: 20px; background: var(--primary-light); color: var(--primary); font-weight: 500; }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    padding: 12px 20px; border-radius: var(--radius-sm);
+    background: var(--text); color: white; font-size: 13px;
+    box-shadow: var(--shadow-lg); z-index: 200;
+    animation: slideUp .3s ease;
+  }
+
+  /* Ensure preview always on top */
+  #previewModal { z-index: 300 !important; }
+  #viewSetModal { z-index: 300 !important; }
+
+  /* Drag in picker */
+  .picked-item.dragging { opacity: .4; border: 1px dashed var(--primary); }
+  .picked-item.drag-over { border-color: var(--primary); background: var(--primary-light); }
+  .picked-item { cursor: grab; }
+  .picked-item:active { cursor: grabbing; }
+
+  /* Scroll */
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+  /* Detail view modal */
+  .detail-section { margin-bottom: 20px; }
+  .detail-section h4 { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+  .detail-items { display: flex; flex-direction: column; gap: 6px; }
+  .detail-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; background: var(--bg); border-radius: 4px;
+    font-size: 13px;
+  }
+  .detail-item .di-num { width: 20px; height: 20px; border-radius: 50%; background: var(--primary-light); color: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; }
+  .detail-item .di-name { flex: 1; font-weight: 500; }
+  .detail-item .di-lib { font-size: 11px; color: var(--text-muted); }
+
+  @media (max-width: 900px) {
+    .panel-left { width: 160px; min-width: 160px; }
+    .panel-center { width: 300px; min-width: 300px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('browse')">📦 资源浏览</button>
+    <button class="tab-btn" onclick="switchTab('combinations')">🔗 资源组合</button>
+    <button class="tab-btn" onclick="switchTab('sets')">📚 资源集</button>
+  </div>
+
+  <!-- ===== Tab 1: 资源浏览 ===== -->
+  <div class="tab-content active" id="tab-browse">
+    <div class="browse-layout">
+      <div class="panel panel-left">
+        <div class="panel-header"><h3>📚 基础资源库</h3></div>
+        <div class="panel-body" id="libraryList"></div>
+      </div>
+      <div class="panel panel-center">
+        <div class="panel-header" style="flex-direction:column;align-items:stretch;gap:6px;">
+          <h3>🔍 资源筛选</h3>
+          <div class="lib-filter-row" id="libFilterRow"></div>
+          <input type="text" class="search-box" id="searchInput" placeholder="搜索资源名称、描述、标签..." oninput="doSearch()">
+          <div class="results-count" id="resultsCount"></div>
+        </div>
+        <div class="panel-body" id="searchResults">
+          <div class="set-empty"><div class="icon">🔎</div><p>选择资源库或输入关键词搜索</p></div>
+        </div>
+      </div>
+      <div class="panel panel-right" id="browseSetPanel">
+        <div class="panel-header">
+          <h3 id="browseSetTitle">📋 快速添加到资源集</h3>
+          <select id="browseSetSelect" onchange="onBrowseSetChange()" class="select-sm" style="max-width:180px;">
+            <option value="">— 选择资源集 —</option>
+          </select>
+        </div>
+        <div class="panel-body" id="browseSetItems">
+          <div class="set-empty"><div class="icon">📋</div><p>选择资源集开始管理</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Tab 2: 资源组合 ===== -->
+  <div class="tab-content" id="tab-combinations">
+    <div class="mgmt-page">
+      <div class="mgmt-toolbar">
+        <h2>🔗 资源组合管理</h2>
+        <div class="toolbar-right">
+          <input type="text" class="search-box" id="comboSearchInput" placeholder="搜索组合..." oninput="renderComboTable()" style="width:200px;">
+          <select class="select-sm" id="comboSceneFilter" onchange="renderComboTable()">
+            <option value="">全部场景</option>
+          </select>
+          <button class="btn btn-primary" onclick="showComboModal()">+ 新建组合</button>
+        </div>
+      </div>
+      <div class="mgmt-table-wrap">
+        <table class="mgmt-table">
+          <thead>
+            <tr>
+            <th style="width:60px;">组合ID</th>
+            <th>组合名称</th>
+            <th style="width:100px;">业务场景</th>
+            <th style="width:120px;">业务标签</th>
+            <th style="width:80px;">状态</th>
+            <th style="width:150px;">创建时间</th>
+            <th style="width:180px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="comboTableBody">
+            <tr><td colspan="6" class="no-data">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Tab 3: 资源集 ===== -->
+  <div class="tab-content" id="tab-sets">
+    <div class="mgmt-page">
+      <div class="mgmt-toolbar">
+        <h2>📚 资源集管理</h2>
+        <div class="toolbar-right">
+          <input type="text" class="search-box" id="setSearchInput" placeholder="搜索资源集..." oninput="renderSetTable()" style="width:200px;">
+          <select class="select-sm" id="setSceneFilter" onchange="renderSetTable()">
+            <option value="">全部场景</option>
+          </select>
+          <select class="select-sm" id="setTypeFilter" onchange="renderSetTable()">
+            <option value="">全部类型</option>
+            <option value="basic">基础资源集</option>
+            <option value="combo">组合资源集</option>
+          </select>
+          <button class="btn btn-primary" onclick="openSetWizard()">+ 新建资源集</button>
+        </div>
+      </div>
+      <div class="mgmt-table-wrap">
+        <table class="mgmt-table">
+          <thead>
+            <tr>
+              <th style="width:60px;">编号</th>
+              <th>名称</th>
+              <th style="width:100px;">业务场景</th>
+              <th style="width:110px;">资源集类型</th>
+              <th style="width:80px;">资源数量</th>
+              <th style="width:90px;">审核状态</th>
+              <th style="width:150px;">创建时间</th>
+              <th style="width:200px;">操作</th>
+            </tr>
+          </thead>
+          <tbody id="setTableBody">
+            <tr><td colspan="8" class="no-data">加载中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Resource Preview Modal ===== -->
+<div class="modal-overlay" id="previewModal" style="display:none;" onclick="if(event.target===this)closePreview()">
+  <div class="modal modal-md">
+    <div class="modal-header">
+      <h2 id="previewTitle"></h2>
+      <button class="modal-close" onclick="closePreview()">✕</button>
+    </div>
+    <div class="modal-body" id="previewBody"></div>
+  </div>
+</div>
+
+<!-- ===== New/Edit Combination Modal ===== -->
+<div class="modal-overlay" id="comboModal" style="display:none;" onclick="if(event.target===this)closeComboModal()">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="comboModalTitle">🔗 新建资源组合</h2>
+      <button class="modal-close" onclick="closeComboModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="editComboId" value="">
+
+      <!-- Block 1: 基础属性 -->
+      <div class="block-section">
+        <div class="block-title">📝 编辑组合基础属性</div>
+        <div class="form-row">
+          <div class="form-group"><label>组合名称 *</label><input type="text" id="comboName" placeholder="例如：CRM+智能客服工具包"></div>
+          <div class="form-group"><label>业务场景 *</label><select id="comboScene"></select></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>业务标签</label>
+            <div class="tag-input-wrap">
+              <div class="tag-chips" id="comboTagChips"></div>
+              <input type="text" id="comboTagInput" placeholder="输入标签后按回车添加..."
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addComboTag();}">
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>描述</label><input type="text" id="comboDesc" placeholder="组合用途说明..."></div>
+        </div>
+      </div>
+
+      <!-- Block 2: 选择资源 -->
+      <div class="block-section">
+        <div class="block-title" style="display:flex;justify-content:space-between;">
+          <span>📦 选择资源</span>
+          <span style="font-weight:400;font-size:12px;color:var(--text-secondary);">
+            资源数量
+            <select id="comboResCount" onchange="onComboResCountChange()" style="margin-left:4px;padding:4px 8px;">
+              <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+              <option value="5">5</option><option value="6">6</option><option value="7">7</option>
+              <option value="8">8</option><option value="9">9</option><option value="10">10</option>
+            </select>
+          </span>
+        </div>
+        <div id="comboSlots"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeComboModal()">取消</button>
+      <button class="btn btn-primary" id="btnSaveCombo" onclick="saveCombo()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Resource Picker Popup (sub-modal) ===== -->
+<div class="popup-overlay" id="resourcePopup" style="display:none;" onclick="if(event.target===this)closeResourcePopup()">
+  <div class="popup-panel">
+    <div class="popup-header">
+      <span id="popupTitle">选择资源</span>
+      <button class="modal-close" onclick="closeResourcePopup()">✕</button>
+    </div>
+    <div class="popup-body">
+      <input type="text" class="search-box" id="popupSearch" placeholder="搜索资源..." oninput="renderPopupResources()" style="margin-bottom:8px;">
+      <div class="lib-filter-row" id="popupLibFilter"></div>
+      <div id="popupResources" style="max-height:350px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);margin-top:8px;"></div>
+    </div>
+    <div class="popup-footer">
+      <button class="btn btn-secondary" onclick="closeResourcePopup()">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== New Set Wizard Modal ===== -->
+<div class="modal-overlay" id="setWizard" style="display:none;" onclick="if(event.target===this)closeSetWizard()">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h2 id="setWizardTitle">📚 新建资源集</h2>
+      <button class="modal-close" onclick="closeSetWizard()">✕</button>
+    </div>
+    <div class="modal-body">
+      <!-- Step indicator -->
+      <div class="step-indicator" id="stepIndicator">
+        <div class="step-dot">
+          <div class="dot-circle active" id="dot1">1</div>
+          <span class="dot-label active">选择类型</span>
+        </div>
+        <div class="step-line" id="line1"></div>
+        <div class="step-dot">
+          <div class="dot-circle" id="dot2">2</div>
+          <span class="dot-label">基本信息</span>
+        </div>
+        <div class="step-line" id="line2"></div>
+        <div class="step-dot">
+          <div class="dot-circle" id="dot3">3</div>
+          <span class="dot-label">筛选资源</span>
+        </div>
+      </div>
+
+      <!-- Step 1: Choose type -->
+      <div class="step-content active" id="step1">
+        <p style="text-align:center;color:var(--text-secondary);margin-bottom:8px;">请选择要创建的资源集类型</p>
+        <div class="type-choices">
+          <div class="type-card" id="typeCardBasic" onclick="selectSetType('basic')">
+            <div class="tc-icon">📦</div>
+            <div class="tc-name">基础资源集</div>
+            <div class="tc-desc">从基础资源库中选择资源，任意组合搭配</div>
+          </div>
+          <div class="type-card" id="typeCardCombo" onclick="selectSetType('combo')">
+            <div class="tc-icon">🔗</div>
+            <div class="tc-name">组合资源集</div>
+            <div class="tc-desc">从已创建的资源组合中选择，快速整合（组合资源数需一致）</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Basic info -->
+      <div class="step-content" id="step2">
+        <div class="form-row">
+          <div class="form-group"><label>资源集名称 *</label><input type="text" id="wizardSetName" placeholder="例如：618大促素材包"></div>
+          <div class="form-group"><label>业务场景 *</label><select id="wizardSetScene"></select></div>
+        </div>
+        <div class="form-group"><label>描述</label><textarea id="wizardSetDesc" placeholder="资源集用途说明..."></textarea></div>
+        <div class="form-group">
+          <label>📝 文案 <span style="color:var(--text-muted);font-weight:400;">（非必填，支持emoji 🎉）</span></label>
+          <textarea id="wizardCopywriting" placeholder="输入文案内容，支持emoji表情..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>🖼️ 图片 <span style="color:var(--text-muted);font-weight:400;">（非必填，最多9张）</span></label>
+          <div style="font-size:11px;color:var(--danger);margin-bottom:6px;">⚠️ 图片名称不能包含中文字符</div>
+          <div id="wizardImagePreview" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+          <input type="file" id="wizardImageInput" accept="image/*" multiple style="display:none;" onchange="handleImageSelect(event)">
+        </div>
+        <!-- 资源搭配提示 (only for basic sets) -->
+        <div id="resourcePairingTip" style="display:none;background:var(--warning-light);border:1px solid var(--warning);border-radius:var(--radius-sm);padding:14px 16px;margin-top:12px;">
+          <div style="font-size:13px;font-weight:700;color:var(--warning);margin-bottom:8px;">💡 资源搭配提示</div>
+          <div style="font-size:12px;color:var(--text-secondary);line-height:1.8;">
+            1️⃣ <b>群发任务的群发客户/客户群</b>：1个文案 + 最多9个其他类型资源<br>
+            2️⃣ <b>群发任务的群发朋友圈</b>：1个文案 + 最多9张图片/1个视频/1个链接
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Pick resources -->
+      <div class="step-content" id="step3">
+        <div id="comboResCountFilter" style="display:none;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+          <span style="font-size:13px;font-weight:600;white-space:nowrap;">组合内资源数量：</span>
+          <select id="wizardComboResCount" onchange="onWizardComboResCountChange()" style="padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-xs);font-size:13px;">
+            <option value="0">全部</option>
+            <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+            <option value="5">5</option><option value="6">6</option><option value="7">7</option>
+            <option value="8">8</option><option value="9">9</option><option value="10">10</option>
+          </select>
+        </div>
+        <div class="picker-layout">
+          <div class="picker-left">
+            <div id="step3LibFilter" style="margin-bottom:8px;"></div>
+            <input type="text" class="search-box" id="step3Search" placeholder="搜索..." oninput="renderStep3Picker()" style="margin-bottom:8px;">
+            <div id="step3Resources" style="flex:1;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius-sm);"></div>
+          </div>
+          <div class="picker-right">
+            <div class="pr-header">已选 <span id="step3Count">0</span> 项 <button class="btn btn-xs btn-secondary" onclick="clearStep3Picks()">清空</button></div>
+            <div class="pr-body" id="step3Picks">
+              <div class="pr-empty">从左侧添加</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <input type="hidden" id="wizardSetType" value="">
+      <input type="hidden" id="wizardStep" value="1">
+      <input type="hidden" id="wizardEditSetId" value="">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="wizardPrevBtn" onclick="wizardPrev()" style="display:none;">← 上一步</button>
+      <button class="btn btn-secondary" onclick="closeSetWizard()">取消</button>
+      <button class="btn btn-primary" id="wizardNextBtn" onclick="wizardNext()">下一步 →</button>
+      <button class="btn btn-primary" id="wizardSaveBtn" onclick="wizardSave()" style="display:none;">保存资源集 ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== View Set Detail Modal ===== -->
+<div class="modal-overlay" id="viewSetModal" style="display:none;" onclick="if(event.target===this)closeViewSet()">
+  <div class="modal modal-md">
+    <div class="modal-header">
+      <h2 id="viewSetModalTitle"></h2>
+      <button class="modal-close" onclick="closeViewSet()">✕</button>
+    </div>
+    <div class="modal-body" id="viewSetBody"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" style="display:none;"></div>
+
+<script>
+const API = '/api';
+let activeTab = 'browse';
+let libraries = [];
+let resources = [];
+let activeLibIds = [];
+let sets = [];
+let currentBrowseSet = null;
+let combinations = [];
+let scenes = [];
+
+// Set wizard state
+let wizardSetType = '';
+let wizardStep = 1;
+let wizardPicks = []; // {item_type, item_id, title, lib_name, lib_icon, lib_color} for resource, or {item_type, item_id, name} for combo
+let wizardPickLibFilter = [];
+let wizardImages = []; // uploaded image paths
+let wizardComboResCount = 0; // filter for combo resource sets: 0=all, 2-10=specific
+
+// Combo edit state
+let comboEditId = null;
+let comboTagList = []; // business tags for the combo
+let comboMaxResources = 2; // default 2, user picks 2-10
+let comboSlots = []; // [{libId, resId, resTitle, libName, libIcon}, ...]
+let popupTargetSlot = null; // which slot index the popup is picking for
+
+// ===== Init =====
+async function init() {
+  await loadScenes();
+  await loadLibraries();
+  await loadSets();
+  await loadCombinations();
+  doSearch();
+}
+
+async function loadScenes() {
+  try { scenes = await (await fetch(`${API}/scenes`)).json(); } catch(e) { scenes = ['云职场','权益主页','企微群发','微主页','其他']; }
+  populateSceneSelects();
+}
+
+function populateSceneSelects() {
+  const opts = scenes.map(s => `<option value="${s}">${s}</option>`).join('');
+  ['comboScene', 'wizardSetScene'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.innerHTML = opts;
+  });
+  ['comboSceneFilter', 'setSceneFilter'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.innerHTML = '<option value="">全部场景</option>' + opts;
+  });
+}
+
+async function loadLibraries() {
+  const res = await fetch(`${API}/libraries`);
+  libraries = await res.json();
+  renderLibraries();
+  renderLibFilterRow();
+  updatePickerLibFilters();
+}
+
+async function loadSets() {
+  const res = await fetch(`${API}/sets`);
+  sets = await res.json();
+  renderBrowseSetSelect();
+  renderSetTable();
+  if (currentBrowseSet) {
+    const fresh = sets.find(s => s.id === currentBrowseSet.id);
+    if (fresh) currentBrowseSet = fresh;
+  }
+}
+
+async function loadCombinations() {
+  try {
+    const res = await fetch(`${API}/combinations`);
+    combinations = await res.json();
+  } catch(e) { combinations = []; }
+  renderComboTable();
+  updatePickerLibFilters();
+}
+
+function updatePickerLibFilters() {
+  renderStep3LibFilter();
+}
+
+// ===== Tab Switching =====
+function switchTab(tab) {
+  activeTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`.tab-btn[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById(`tab-${tab}`).classList.add('active');
+  if (tab === 'combinations') loadCombinations();
+  if (tab === 'sets') loadSets();
+}
+
+// ===== Tab 1: Resource Browse =====
+function renderLibraries() {
+  const container = document.getElementById('libraryList');
+  const allActive = activeLibIds.length === 0;
+  container.innerHTML = `
+    <div class="lib-item ${allActive ? 'active' : ''}" onclick="toggleAllLibs()">
+      <span>🏠</span><span style="flex:1;">全部资源库</span>
+    </div>`;
+  libraries.forEach(lib => {
+    const active = activeLibIds.includes(lib.id);
+    container.innerHTML += `
+      <div class="lib-item ${active ? 'active' : ''}" onclick="toggleLibrary(${lib.id})">
+        <span>${lib.icon}</span><span style="flex:1;">${escHtml(lib.name)}</span>
+        <span class="dot" style="background:${lib.color}"></span>
+      </div>`;
+  });
+}
+function toggleAllLibs() { activeLibIds = []; renderLibraries(); renderLibFilterRow(); doSearch(); }
+function toggleLibrary(id) {
+  const idx = activeLibIds.indexOf(id);
+  if (idx >= 0) activeLibIds.splice(idx, 1); else activeLibIds.push(id);
+  renderLibraries(); renderLibFilterRow(); doSearch();
+}
+
+function renderLibFilterRow() {
+  const container = document.getElementById('libFilterRow');
+  container.innerHTML = libraries.map(lib => {
+    const checked = activeLibIds.length === 0 || activeLibIds.includes(lib.id);
+    return `<span class="lib-filter-chip ${checked ? 'checked' : ''}" onclick="toggleLibFilter(${lib.id})">
+      <span class="chip-dot" style="background:${lib.color}"></span>${lib.name}
+    </span>`;
+  }).join('');
+}
+function toggleLibFilter(id) {
+  const idx = activeLibIds.indexOf(id);
+  if (idx >= 0) activeLibIds.splice(idx, 1);
+  else { if (activeLibIds.length === 0) activeLibIds = libraries.map(l => l.id); activeLibIds.push(id); }
+  if (activeLibIds.length >= libraries.length) activeLibIds = [];
+  renderLibraries(); renderLibFilterRow(); doSearch();
+}
+
+let searchTimer;
+function doSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = document.getElementById('searchInput').value;
+    const params = new URLSearchParams();
+    if (q) params.set('search', q);
+    if (activeLibIds.length) params.set('library_ids', activeLibIds.join(','));
+    params.set('limit', '200');
+    const res = await fetch(`${API}/resources?${params}`);
+    resources = await res.json();
+    document.getElementById('resultsCount').textContent = resources.length ? `找到 ${resources.length} 个资源` : '';
+    renderSearchResults();
+    renderLibraries();
+  }, 200);
+}
+
+function renderSearchResults() {
+  const container = document.getElementById('searchResults');
+  if (!resources.length) {
+    container.innerHTML = '<div class="set-empty"><div class="icon">📭</div><p>没有找到匹配的资源</p></div>';
+    return;
+  }
+  const setItemIds = currentBrowseSet?.items?.filter(it => it.item_type === 'resource').map(it => it.item_id) || [];
+  container.innerHTML = resources.map(r => {
+    const inSet = setItemIds.includes(r.id);
+    const preview = (r.content_preview || r.description || '').substring(0, 120);
+    return `
+      <div class="resource-card" onclick="previewResource(${r.id})">
+        <div class="rc-header">
+          <div style="flex:1;min-width:0;">
+            <div class="rc-title">${r.library_icon} ${escHtml(r.title)}</div>
+            <div class="rc-meta">${r.library_name} · ID:${r.id}</div>
+          </div>
+          <button class="add-btn ${inSet ? 'added' : ''}" onclick="event.stopPropagation(); ${inSet ? `removeFromBrowseSet(${r.id})` : `addToBrowseSet(${r.id})`}">
+            ${inSet ? '✓' : '+'}
+          </button>
+        </div>
+        ${r.description ? `<div class="rc-desc">${escHtml(r.description)}</div>` : ''}
+        ${preview ? `<div class="rc-preview">${escHtml(preview)}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+// Browse set panel
+function renderBrowseSetSelect() {
+  const select = document.getElementById('browseSetSelect');
+  select.innerHTML = '<option value="">— 选择资源集 —</option>' +
+    sets.map(s => `<option value="${s.id}" ${currentBrowseSet?.id === s.id ? 'selected' : ''}>${escHtml(s.name)} (${s.resource_count || 0})</option>`).join('');
+}
+async function onBrowseSetChange() {
+  const id = document.getElementById('browseSetSelect').value;
+  if (id) { await loadBrowseSet(id); } else { currentBrowseSet = null; renderBrowseSetItems(); renderSearchResults(); }
+}
+async function loadBrowseSet(id) {
+  const res = await fetch(`${API}/sets/${id}`);
+  currentBrowseSet = await res.json();
+  document.getElementById('browseSetTitle').textContent = `📋 ${currentBrowseSet.name}`;
+  renderBrowseSetItems(); renderSearchResults(); renderBrowseSetSelect();
+}
+function renderBrowseSetItems() {
+  const container = document.getElementById('browseSetItems');
+  if (!currentBrowseSet || !currentBrowseSet.items?.length) {
+    container.innerHTML = `<div class="set-empty"><div class="icon">📋</div><p>${currentBrowseSet ? '从搜索结果中添加资源' : '选择资源集'}</p></div>`;
+    return;
+  }
+  container.innerHTML = currentBrowseSet.items.map((it, i) => {
+    const detail = it.detail || {};
+    const title = it.item_type === 'combination' ? (detail.name || '未命名') : (detail.title || '未知');
+    const libIcon = it.item_type === 'combination' ? '🔗' : (detail.library_icon || '📄');
+    const libName = it.item_type === 'combination' ? (detail.resource_count || 0) + '个资源' : (detail.library_name || '');
+    const typeLabel = it.item_type === 'combination' ? '组合' : '资源';
+    const typeClass = it.item_type;
+    return `<div class="set-item">
+      <span class="si-index">${i+1}</span>
+      <span class="type-badge ${typeClass}">${typeLabel}</span>
+      <div class="si-info">
+        <div class="si-title" onclick="${it.item_type === 'resource' ? `previewResource(${it.item_id})` : 'void(0)'}">${escHtml(title)}</div>
+        <div class="si-lib">${libIcon} ${libName}</div>
+      </div>
+      <button class="remove-btn" onclick="removeFromBrowseSet('${it.item_type}', ${it.item_id})">✕</button>
+    </div>`;
+  }).join('');
+}
+async function addToBrowseSet(resourceId) {
+  if (!currentBrowseSet) { toast('请先选择资源集'); return; }
+  await fetch(`${API}/sets/${currentBrowseSet.id}/items`, {
+    method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({item_type: 'resource', item_id: resourceId, priority: 'medium'}),
+  });
+  await loadBrowseSet(currentBrowseSet.id); toast('已添加 ✓');
+}
+async function removeFromBrowseSet(itemType, itemId) {
+  if (!currentBrowseSet) return;
+  await fetch(`${API}/sets/${currentBrowseSet.id}/items/${itemType}/${itemId}`, {method: 'DELETE'});
+  await loadBrowseSet(currentBrowseSet.id); toast('已移除');
+}
+
+// Resource preview
+async function previewResource(id) {
+  const r = await (await fetch(`${API}/resources/${id}`)).json();
+  const tags = JSON.parse(r.tags || '[]');
+  const meta = JSON.parse(r.metadata || '{}');
+  document.getElementById('previewTitle').textContent = r.title;
+  document.getElementById('previewBody').innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
+      <span style="font-size:24px;">${r.library_icon}</span>
+      <span style="font-weight:600;color:${r.library_color};">${r.library_name}</span>
+      <span style="color:var(--text-muted);">· ID:${r.id}</span>
+    </div>
+    <div class="preview-tags">${tags.map(t => `<span class="preview-tag"># ${escHtml(t)}</span>`).join('')}</div>
+    <div class="preview-meta">
+      ${Object.entries(meta).map(([k,v]) => `<div class="preview-meta-item"><span class="label">${k}</span><span class="value">${v}</span></div>`).join('')}
+    </div>
+    <p style="font-size:14px;color:var(--text-secondary);margin-bottom:16px;">${escHtml(r.description)}</p>
+    ${r.content_preview ? `<h4 style="font-size:13px;margin-bottom:8px;">📄 内容预览</h4><div class="preview-content">${escHtml(r.content_preview)}</div>` : ''}
+  `;
+  document.getElementById('previewModal').style.display = 'flex';
+}
+function closePreview() { document.getElementById('previewModal').style.display = 'none'; }
+
+// ===== Tab 2: Combinations =====
+function renderComboTable() {
+  const q = (document.getElementById('comboSearchInput')?.value || '').toLowerCase();
+  const sceneFilter = document.getElementById('comboSceneFilter')?.value || '';
+  let filtered = combinations;
+  if (q) filtered = filtered.filter(c => c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q));
+  if (sceneFilter) filtered = filtered.filter(c => c.scene === sceneFilter);
+
+  const tbody = document.getElementById('comboTableBody');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="no-data">暂无资源组合，点击「新建组合」创建</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(c => {
+    let tags = [];
+    try { tags = JSON.parse(c.tags || '[]'); } catch(e) {}
+    const tagHtml = tags.length ? tags.map(t => `<span style="font-size:10px;padding:2px 7px;border-radius:10px;background:var(--combo-light);color:var(--combo);margin:1px;">${escHtml(t)}</span>`).join('') : '-';
+    const statusBadge = c.status === 'online' 
+      ? '<span style="color:var(--success);font-weight:600;">🟢 已上架</span>' 
+      : '<span style="color:var(--text-muted);">⚪ 已下架</span>';
+    const toggleLabel = c.status === 'online' ? '下架' : '上架';
+    const toggleColor = c.status === 'online' ? '#f59e0b' : 'var(--success)';
+    return `
+    <tr>
+      <td>#${c.id}</td>
+      <td><div class="cell-name" title="${escHtml(c.name)}">🔗 ${escHtml(c.name)}</div></td>
+      <td>${escHtml(c.scene || '其他')}</td>
+      <td>${tagHtml}</td>
+      <td>${statusBadge}</td>
+      <td class="cell-time">${c.created_at?.replace('T',' ').substring(0,16) || ''}</td>
+      <td class="cell-actions">
+        <button class="btn btn-secondary btn-xs" onclick="viewCombo(${c.id})">查看</button>
+        <button class="btn btn-primary btn-xs" onclick="editCombo(${c.id})">编辑</button>
+        <button class="btn btn-xs" style="color:${toggleColor};" onclick="toggleCombo(${c.id})">${toggleLabel}</button>
+        <button class="btn btn-danger btn-xs" onclick="deleteCombo(${c.id})">删除</button>
+      </td>
+    </tr>`;}).join('');
+}
+
+async function viewCombo(id) {
+  const c = await (await fetch(`${API}/combinations/${id}`)).json();
+  const resources = c.resources || [];
+  let tags = [];
+  try { tags = JSON.parse(c.tags || '[]'); } catch(e) {}
+  const tagHtml = tags.length ? tags.map(t => `<span class="tag-chip" style="margin:2px;">${escHtml(t)}</span>`).join('') : '<span style="color:var(--text-muted);">-</span>';
+  document.getElementById('previewTitle').textContent = `🔗 ${c.name}`;
+  document.getElementById('previewBody').innerHTML = `
+    <div class="preview-meta">
+      <div class="preview-meta-item"><span class="label">业务场景</span><span class="value">${escHtml(c.scene || '其他')}</span></div>
+      <div class="preview-meta-item"><span class="label">业务标签</span><span class="value">${tagHtml}</span></div>
+      <div class="preview-meta-item"><span class="label">创建人</span><span class="value">${escHtml(c.creator || '-')}</span></div>
+      <div class="preview-meta-item"><span class="label">创建时间</span><span class="value">${c.created_at?.replace('T',' ').substring(0,16) || ''}</span></div>
+    </div>
+    ${c.description ? `<p style="font-size:14px;color:var(--text-secondary);margin-bottom:16px;">${escHtml(c.description)}</p>` : ''}
+    <div class="detail-section"><h4>包含资源 (${resources.length}个)</h4>
+      <div class="detail-items">
+        ${resources.map((r, i) => `
+          <div class="detail-item">
+            <div class="di-num">${i+1}</div>
+            <span>${r.library_icon || '📄'}</span>
+            <div class="di-name">${escHtml(r.title)}</div>
+            <div class="di-lib">${r.library_name}</div>
+            <span class="type-badge resource">${escHtml(r.role || '辅助')}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+  document.getElementById('previewModal').style.display = 'flex';
+}
+
+function showComboModal(editCombo) {
+  comboEditId = editCombo ? editCombo.id : null;
+
+  // Init tags
+  comboTagList = [];
+  if (editCombo) {
+    try { comboTagList = JSON.parse(editCombo.tags || '[]'); } catch(e) {}
+  }
+  renderComboTags();
+
+  // Init resource count & slots
+  const resources = editCombo ? (editCombo.resources || []) : [];
+  const count = editCombo ? Math.max(2, resources.length) : 2;
+  comboMaxResources = Math.max(2, Math.min(10, count));
+  document.getElementById('comboResCount').value = comboMaxResources;
+
+  // Build slots
+  comboSlots = [];
+  for (let i = 0; i < comboMaxResources; i++) {
+    const r = resources[i] || null;
+    comboSlots.push(r ? {
+      libId: r.library_id, resId: r.id,
+      resTitle: r.title, libName: r.library_name, libIcon: r.library_icon
+    } : { libId: null, resId: null, resTitle: '', libName: '', libIcon: '' });
+  }
+  renderComboSlots();
+
+  document.getElementById('comboModalTitle').textContent = editCombo ? '✏️ 编辑资源组合' : '🔗 新建资源组合';
+  document.getElementById('comboName').value = editCombo ? editCombo.name : '';
+  document.getElementById('comboDesc').value = editCombo ? (editCombo.description || '') : '';
+  document.getElementById('comboScene').value = editCombo ? (editCombo.scene || '其他') : '其他';
+  document.getElementById('editComboId').value = editCombo ? editCombo.id : '';
+  document.getElementById('btnSaveCombo').textContent = editCombo ? '保存' : '创建';
+  document.getElementById('comboModal').style.display = 'flex';
+}
+
+// ── Render slots (Block 2) ──
+function renderComboSlots() {
+  document.getElementById('comboSlots').innerHTML = comboSlots.map((s, i) => {
+    const hasRes = s.resId !== null;
+    // Library dropdown options
+    const libOpts = '<option value="">选择资源库...</option>' + libraries.map(l =>
+      `<option value="${l.id}" ${s.libId === l.id ? 'selected' : ''}>${l.icon} ${escHtml(l.name)}</option>`
+    ).join('');
+    return `<div class="slot-row">
+      <div class="slot-num">${i + 1}</div>
+      <select onchange="onSlotLibChange(${i}, this.value)" style="width:160px;">${libOpts}</select>
+      <div class="slot-resource ${hasRes ? 'selected' : ''}" onclick="openResourcePopup(${i})">
+        ${hasRes ? `${s.libIcon} ${escHtml(s.resTitle)}` : '点击选择资源...'}
+      </div>
+      <button class="slot-pick-btn" onclick="openResourcePopup(${i})" title="筛选资源">+</button>
+      ${hasRes ? `<span class="slot-clear" onclick="clearSlot(${i})" title="清除">✕</span>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function onSlotLibChange(idx, libId) {
+  comboSlots[idx].libId = libId ? parseInt(libId) : null;
+  // Clear resource when library changes
+  comboSlots[idx].resId = null;
+  comboSlots[idx].resTitle = '';
+  comboSlots[idx].libName = '';
+  comboSlots[idx].libIcon = '';
+  renderComboSlots();
+}
+
+function clearSlot(idx) {
+  comboSlots[idx].resId = null;
+  comboSlots[idx].resTitle = '';
+  comboSlots[idx].libName = '';
+  comboSlots[idx].libIcon = '';
+  renderComboSlots();
+}
+
+function onComboResCountChange() {
+  const newCount = parseInt(document.getElementById('comboResCount').value);
+  // Adjust slots array
+  while (comboSlots.length < newCount) {
+    comboSlots.push({ libId: null, resId: null, resTitle: '', libName: '', libIcon: '' });
+  }
+  if (comboSlots.length > newCount) {
+    comboSlots.length = newCount;
+  }
+  comboMaxResources = newCount;
+  renderComboSlots();
+}
+
+// ── Tag input functions ──
+function addComboTag() {
+  const inp = document.getElementById('comboTagInput');
+  const val = inp.value.trim();
+  if (!val) return;
+  if (comboTagList.includes(val)) { toast('标签已存在'); return; }
+  if (comboTagList.length >= 10) { toast('最多10个标签'); return; }
+  comboTagList.push(val);
+  inp.value = '';
+  renderComboTags();
+}
+
+function removeComboTag(idx) {
+  comboTagList.splice(idx, 1);
+  renderComboTags();
+}
+
+function renderComboTags() {
+  document.getElementById('comboTagChips').innerHTML = comboTagList.map((t, i) =>
+    `<span class="tag-chip">${escHtml(t)}<span class="tag-x" onclick="removeComboTag(${i})">✕</span></span>`
+  ).join('');
+}
+
+// ── Resource picker popup ──
+let popupLibFilter = [];
+
+function openResourcePopup(slotIndex) {
+  popupTargetSlot = slotIndex;
+  popupLibFilter = [];
+  // Pre-fill library filter from the slot
+  const libId = comboSlots[slotIndex].libId;
+  if (libId) popupLibFilter = [libId];
+  document.getElementById('popupTitle').textContent = `选择资源 — 位置 ${slotIndex + 1}`;
+  document.getElementById('popupSearch').value = '';
+  renderPopupLibFilter();
+  renderPopupResources();
+  document.getElementById('resourcePopup').style.display = 'flex';
+}
+
+function closeResourcePopup() {
+  document.getElementById('resourcePopup').style.display = 'none';
+  popupTargetSlot = null;
+}
+
+function renderPopupLibFilter() {
+  const container = document.getElementById('popupLibFilter');
+  container.innerHTML = libraries.map(lib => {
+    const checked = popupLibFilter.length === 0 || popupLibFilter.includes(lib.id);
+    return `<span class="lib-filter-chip ${checked ? 'checked' : ''}" onclick="togglePopupLib(${lib.id})">
+      <span class="chip-dot" style="background:${lib.color}"></span>${lib.name}
+    </span>`;
+  }).join('');
+}
+
+function togglePopupLib(id) {
+  const idx = popupLibFilter.indexOf(id);
+  if (idx >= 0) popupLibFilter.splice(idx, 1);
+  else { if (popupLibFilter.length === 0) popupLibFilter = libraries.map(l => l.id); popupLibFilter.push(id); }
+  if (popupLibFilter.length >= libraries.length) popupLibFilter = [];
+  renderPopupLibFilter();
+  renderPopupResources();
+}
+
+async function renderPopupResources() {
+  const q = (document.getElementById('popupSearch')?.value || '').toLowerCase();
+  const params = new URLSearchParams();
+  if (q) params.set('search', q);
+  if (popupLibFilter.length) params.set('library_ids', popupLibFilter.join(','));
+  params.set('limit', '200');
+
+  const res = await fetch(`${API}/resources?${params}`);
+  const allRes = await res.json();
+  const container = document.getElementById('popupResources');
+  const curSlot = popupTargetSlot !== null ? comboSlots[popupTargetSlot] : null;
+
+  container.innerHTML = allRes.map(r => {
+    const isSelected = curSlot && curSlot.resId === r.id;
+    return `<div class="picker-resource ${isSelected ? 'selected' : ''}" onclick="selectSlotResource(${r.id})">
+      <span>${r.library_icon}</span>
+      <span class="pr-name">${escHtml(r.title)}</span>
+      <span style="font-size:10px;color:var(--text-muted);">${r.library_name}</span>
+      <button class="pr-preview-btn" onclick="event.stopPropagation();previewResource(${r.id})" title="预览">👁</button>
+      <button class="pr-add ${isSelected ? 'added' : ''}">${isSelected ? '✓' : '+'}</button>
+    </div>`;
+  }).join('');
+}
+
+function selectSlotResource(resId) {
+  if (popupTargetSlot === null) return;
+  // Find resource details
+  fetch(`${API}/resources?limit=200`).then(r => r.json()).then(allRes => {
+    const r = allRes.find(x => x.id === resId);
+    if (!r) return;
+    comboSlots[popupTargetSlot].resId = r.id;
+    comboSlots[popupTargetSlot].resTitle = r.title;
+    comboSlots[popupTargetSlot].libId = r.library_id;
+    comboSlots[popupTargetSlot].libName = r.library_name;
+    comboSlots[popupTargetSlot].libIcon = r.library_icon;
+    renderComboSlots();
+    closeResourcePopup();
+  });
+}
+
+function closeComboModal() {
+  document.getElementById('comboModal').style.display = 'none';
+  comboSlots = []; comboEditId = null; comboTagList = []; comboMaxResources = 2;
+}
+
+// ── Save ──
+async function saveCombo() {
+  const name = document.getElementById('comboName').value.trim();
+  const scene = document.getElementById('comboScene').value;
+  const description = document.getElementById('comboDesc').value.trim();
+  if (!name) return toast('请输入组合名称');
+  const pickedIds = comboSlots.filter(s => s.resId !== null).map(s => s.resId);
+  if (pickedIds.length < 2 || pickedIds.length > comboMaxResources) return toast(`必须选择2~${comboMaxResources}个资源`);
+  // Check for duplicates
+  if (new Set(pickedIds).size !== pickedIds.length) return toast('资源不能重复选择');
+
+  const body = { name, scene, creator: '系统', description, resource_ids: pickedIds, tags: JSON.stringify(comboTagList) };
+  const editId = document.getElementById('editComboId').value;
+  const url = editId ? `${API}/combinations/${editId}` : `${API}/combinations`;
+  const method = editId ? 'PUT' : 'POST';
+
+  await fetch(url, { method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+  toast(editId ? '组合已更新 ✨' : '组合已创建 ✨');
+  closeComboModal();
+  await loadCombinations();
+}
+
+async function editCombo(id) {
+  try {
+    const c = await (await fetch(`${API}/combinations/${id}`)).json();
+    showComboModal(c);
+  } catch(e) { toast('加载组合失败'); }
+}
+
+async function deleteCombo(id) {
+  const c = combinations.find(x => x.id === id);
+  if (!confirm(`确定删除组合「${c?.name || id}」？`)) return;
+  await fetch(`${API}/combinations/${id}`, {method: 'DELETE'});
+  await loadCombinations(); toast('已删除');
+}
+
+async function toggleCombo(id) {
+  const res = await fetch(`${API}/combinations/${id}/toggle`, {method: 'POST'});
+  const data = await res.json();
+  await loadCombinations();
+  toast(data.status === 'online' ? '已上架 ✅' : '已下架');
+}
+
+// ===== Tab 3: Resource Sets =====
+function renderSetTable() {
+  const q = (document.getElementById('setSearchInput')?.value || '').toLowerCase();
+  const sceneFilter = document.getElementById('setSceneFilter')?.value || '';
+  const typeFilter = document.getElementById('setTypeFilter')?.value || '';
+
+  let filtered = sets;
+  if (q) filtered = filtered.filter(s => s.name.toLowerCase().includes(q));
+  if (sceneFilter) filtered = filtered.filter(s => s.scene === sceneFilter);
+  if (typeFilter) filtered = filtered.filter(s => s.set_type === typeFilter);
+
+  const tbody = document.getElementById('setTableBody');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="no-data">暂无资源集，点击「新建资源集」创建</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(s => {
+    const typeLabel = s.set_type === 'combo' ? '组合资源集' : '基础资源集';
+    const typeBadgeStyle = s.set_type === 'combo' ? 'background:var(--combo-light);color:var(--combo);' : '';
+    const rs = s.review_status || 'draft';
+    const reviewBadge = rs === 'approved' ? '<span style="color:var(--success);font-weight:600;">✅ 已通过</span>' 
+      : rs === 'pending' ? '<span style="color:var(--warning);">⏳ 待审核</span>'
+      : rs === 'rejected' ? '<span style="color:var(--danger);">❌ 已驳回</span>'
+      : '<span style="color:var(--text-muted);">📝 草稿</span>';
+    return `<tr>
+      <td>#${s.id}</td>
+      <td><div class="cell-name" title="${escHtml(s.name)}">📋 ${escHtml(s.name)}</div></td>
+      <td>${escHtml(s.scene || '其他')}</td>
+      <td><span class="type-badge ${s.set_type === 'combo' ? 'combination' : 'resource'}" style="${typeBadgeStyle}">${typeLabel}</span></td>
+      <td class="cell-count">${s.resource_count || 0}</td>
+      <td>${reviewBadge}</td>
+      <td class="cell-time">${s.created_at?.replace('T',' ').substring(0,16) || ''}</td>
+      <td class="cell-actions">
+        <button class="btn btn-secondary btn-xs" onclick="viewSet(${s.id})">查看</button>
+        <button class="btn btn-primary btn-xs" onclick="editSet(${s.id})">编辑</button>
+        ${rs === 'pending' ? `<button class="btn btn-xs" style="color:var(--success);" onclick="reviewSet(${s.id},'approve')">通过</button><button class="btn btn-xs" style="color:var(--danger);" onclick="reviewSet(${s.id},'reject')">驳回</button>` : ''}
+        <button class="btn btn-danger btn-xs" onclick="deleteSet(${s.id})">删除</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function viewSet(id) {
+  const s = await (await fetch(`${API}/sets/${id}`)).json();
+  const typeLabel = s.set_type === 'combo' ? '资源组合集' : '基础资源集';
+  const items = s.items || [];
+
+  document.getElementById('viewSetModalTitle').textContent = `📋 ${s.name}`;
+  let itemsHtml = '';
+  if (!items.length) {
+    itemsHtml = '<p style="color:var(--text-muted);text-align:center;padding:20px;">暂无内容</p>';
+  } else {
+    itemsHtml = items.map((it, i) => {
+      const d = it.detail || {};
+      const title = it.item_type === 'combination' ? (d.name || '未命名组合') : (d.title || '未知');
+      const libIcon = it.item_type === 'combination' ? '🔗' : (d.library_icon || '📄');
+      const libName = it.item_type === 'combination' ? (d.resource_count || 0) + '个资源' : (d.library_name || '');
+      const typeLabel2 = it.item_type === 'combination' ? '组合' : '资源';
+      return `<div class="detail-item">
+        <div class="di-num">${i+1}</div>
+        <span>${libIcon}</span>
+        <div class="di-name">${escHtml(title)}</div>
+        <div class="di-lib">${libName}</div>
+        <span class="type-badge ${it.item_type}">${typeLabel2}</span>
+      </div>`;
+    }).join('');
+  }
+
+  document.getElementById('viewSetBody').innerHTML = `
+    <div class="preview-meta">
+      <div class="preview-meta-item"><span class="label">类型</span><span class="value">${typeLabel}</span></div>
+      <div class="preview-meta-item"><span class="label">业务场景</span><span class="value">${escHtml(s.scene || '其他')}</span></div>
+      <div class="preview-meta-item"><span class="label">创建人</span><span class="value">${escHtml(s.creator || '-')}</span></div>
+      <div class="preview-meta-item"><span class="label">创建时间</span><span class="value">${s.created_at?.replace('T',' ').substring(0,16) || ''}</span></div>
+      <div class="preview-meta-item"><span class="label">项目数</span><span class="value">${items.length}</span></div>
+    </div>
+    ${s.description ? `<p style="font-size:14px;color:var(--text-secondary);margin-bottom:16px;">${escHtml(s.description)}</p>` : ''}
+    ${s.copywriting ? `<div class="detail-section"><h4>📝 文案</h4><div class="preview-content" style="max-height:200px;">${escHtml(s.copywriting)}</div></div>` : ''}
+    ${(() => { try { const imgs = JSON.parse(s.images||'[]'); return imgs.length ? `<div class="detail-section"><h4>🖼️ 图片 (${imgs.length}张)</h4><div style="display:flex;flex-wrap:wrap;gap:8px;">${imgs.map(p => { const name = p.split('/').pop(); const url = p.replace(/.*\/uploads\//, API+'/uploads/'); return `<div style="width:100px;height:100px;border-radius:4px;overflow:hidden;border:1px solid var(--border);"><img src="${url}" style="width:100%;height:100%;object-fit:cover;" title="${escHtml(name)}"></div>`; }).join('')}</div></div>` : ''; } catch(e) { return ''; } })()}
+    <div class="detail-section"><h4>包含内容</h4><div class="detail-items">${itemsHtml}</div></div>
+  `;
+  document.getElementById('viewSetModal').style.display = 'flex';
+}
+function closeViewSet() { document.getElementById('viewSetModal').style.display = 'none'; }
+
+async function editSet(id) {
+  const s = await (await fetch(`${API}/sets/${id}`)).json();
+  wizardSetType = s.set_type || 'basic';
+  wizardPicks = (s.items || []).map(it => {
+    const d = it.detail || {};
+    if (it.item_type === 'combination') return { item_type: 'combination', item_id: it.item_id, name: d.name || '未命名' };
+    return { item_type: 'resource', item_id: it.item_id, title: d.title || '未知', lib_name: d.library_name || '', lib_icon: d.library_icon || '📄', lib_color: d.library_color || '#9ca3af' };
+  });
+  wizardPickLibFilter = [];
+
+  document.getElementById('setWizardTitle').textContent = '✏️ 编辑资源集';
+  document.getElementById('wizardSetName').value = s.name || '';
+  document.getElementById('wizardSetScene').value = s.scene || '其他';
+  document.getElementById('wizardSetDesc').value = s.description || '';
+  document.getElementById('wizardCopywriting').value = s.copywriting || '';
+  document.getElementById('wizardSetType').value = wizardSetType;
+  document.getElementById('wizardEditSetId').value = id;
+  document.getElementById('resourcePairingTip').style.display = (wizardSetType === 'basic') ? 'block' : 'none';
+  // Restore images
+  wizardImages = [];
+  try { wizardImages = JSON.parse(s.images || '[]'); } catch(e) {}
+  renderWizardImages();
+
+  updateWizardTypeCards();
+  goToStep(2); // Start at step 2 so user can edit name/scene
+  document.getElementById('btnSaveCombo').style.display = 'none';
+  document.getElementById('setWizard').style.display = 'flex';
+}
+
+function openSetWizard() {
+  wizardSetType = '';
+  wizardPicks = [];
+  wizardPickLibFilter = [];
+  wizardImages = [];
+  wizardComboResCount = 0;
+  wizardStep = 1;
+
+  document.getElementById('setWizardTitle').textContent = '📚 新建资源集';
+  document.getElementById('wizardSetName').value = '';
+  document.getElementById('wizardSetScene').value = '其他';
+  document.getElementById('wizardSetDesc').value = '';
+  document.getElementById('wizardCopywriting').value = '';
+  document.getElementById('wizardSetType').value = '';
+  document.getElementById('wizardEditSetId').value = '';
+  document.getElementById('resourcePairingTip').style.display = 'none';
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  renderWizardImages();
+
+  goToStep(1);
+  document.getElementById('setWizard').style.display = 'flex';
+}
+
+function closeSetWizard() {
+  document.getElementById('setWizard').style.display = 'none';
+  wizardPicks = []; wizardSetType = ''; wizardImages = [];
+}
+
+function selectSetType(type) {
+  wizardSetType = type;
+  document.getElementById('wizardSetType').value = type;
+  updateWizardTypeCards();
+  // Show pairing tip for basic sets
+  document.getElementById('resourcePairingTip').style.display = (type === 'basic') ? 'block' : 'none';
+}
+
+function updateWizardTypeCards() {
+  document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
+  if (wizardSetType === 'basic') document.getElementById('typeCardBasic').classList.add('selected');
+  if (wizardSetType === 'combo') document.getElementById('typeCardCombo').classList.add('selected');
+}
+
+function goToStep(step) {
+  wizardStep = step;
+  document.querySelectorAll('.step-content').forEach(c => c.classList.remove('active'));
+  document.getElementById(`step${step}`).classList.add('active');
+
+  // Update step indicator
+  for (let i = 1; i <= 3; i++) {
+    const dot = document.getElementById(`dot${i}`);
+    dot.classList.remove('active', 'done');
+    if (i < step) dot.classList.add('done');
+    else if (i === step) dot.classList.add('active');
+  }
+  // Lines
+  ['line1', 'line2'].forEach((lid, idx) => {
+    const el = document.getElementById(lid);
+    if (idx + 1 <= step - 1) el.classList.add('done'); else el.classList.remove('done');
+  });
+
+  // Step labels
+  document.querySelectorAll('.dot-label').forEach((l, i) => {
+    l.classList.toggle('active', i + 1 === step);
+  });
+
+  // Buttons
+  document.getElementById('wizardPrevBtn').style.display = step > 1 ? 'inline-flex' : 'none';
+  document.getElementById('wizardNextBtn').style.display = step < 3 ? 'inline-flex' : 'none';
+  document.getElementById('wizardSaveBtn').style.display = step === 3 ? 'inline-flex' : 'none';
+
+  if (step === 3) {
+    // Show/hide combo resource count filter
+    document.getElementById('comboResCountFilter').style.display = (wizardSetType === 'combo') ? 'flex' : 'none';
+    if (wizardSetType === 'combo') {
+      document.getElementById('wizardComboResCount').value = wizardComboResCount;
+    }
+    // Clear combo picks if switching to resource mode
+    if (wizardSetType === 'basic') {
+      wizardPicks = wizardPicks.filter(p => p.item_type === 'resource');
+    }
+    renderStep3LibFilter();
+    renderStep3Picker();
+  }
+}
+
+// ===== Image Upload =====
+function handleImageSelect(e) {
+  uploadFiles(e.target.files);
+  e.target.value = '';
+}
+async function uploadFiles(fileList) {
+  const remaining = 9 - wizardImages.length;
+  if (remaining <= 0) return toast('最多上传9张图片');
+  const files = Array.from(fileList).slice(0, remaining);
+  for (const f of files) {
+    if (f.type.startsWith('image/')) {
+      if (/[\u4e00-\u9fff]/.test(f.name)) {
+        toast(`图片 "${f.name}" 名称包含中文字符，请重命名后上传`);
+        continue;
+      }
+      const fd = new FormData();
+      fd.append('file', f);
+      try {
+        const res = await fetch(`${API}/upload/image`, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.ok) {
+          wizardImages.push(data.path);
+          renderWizardImages();
+        } else {
+          toast(data.detail || '上传失败');
+        }
+      } catch(e) { toast('上传失败'); }
+    }
+  }
+}
+function removeWizardImage(idx) {
+  wizardImages.splice(idx, 1);
+  renderWizardImages();
+}
+function renderWizardImages() {
+  const container = document.getElementById('wizardImagePreview');
+  let html = '';
+  // Existing thumbnails
+  wizardImages.forEach((path, i) => {
+    const name = path.split('/').pop();
+    const url = path.replace(/.*\/uploads\//, `${API}/uploads/`);
+    html += `<div style="position:relative;width:80px;height:80px;border-radius:4px;overflow:hidden;border:1px solid var(--border);">
+      <img src="${url}" style="width:100%;height:100%;object-fit:cover;">
+      <span onclick="removeWizardImage(${i})" style="position:absolute;top:2px;right:2px;width:18px;height:18px;background:var(--danger);color:white;border-radius:50%;font-size:11px;display:flex;align-items:center;justify-content:center;cursor:pointer;">✕</span>
+      <span style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);color:white;font-size:9px;padding:1px 3px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(name)}</span>
+    </div>`;
+  });
+  // "+" add button (if under limit)
+  if (wizardImages.length < 9) {
+    html += `<div onclick="document.getElementById('wizardImageInput').click()" style="width:80px;height:80px;border-radius:4px;border:2px dashed var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all var(--transition);font-size:28px;color:var(--text-muted);">+</div>`;
+  }
+  container.innerHTML = html;
+}
+
+function wizardNext() {
+  if (wizardStep === 1) {
+    if (!wizardSetType) return toast('请选择资源集类型');
+    goToStep(2);
+  } else if (wizardStep === 2) {
+    const name = document.getElementById('wizardSetName').value.trim();
+    if (!name) return toast('请输入资源集名称');
+    goToStep(3);
+  }
+}
+
+function wizardPrev() {
+  if (wizardStep > 1) goToStep(wizardStep - 1);
+}
+
+async function wizardSave() {
+  const name = document.getElementById('wizardSetName').value.trim();
+  const scene = document.getElementById('wizardSetScene').value;
+  const description = document.getElementById('wizardSetDesc').value.trim();
+  const copywriting = document.getElementById('wizardCopywriting').value.trim();
+  const images = JSON.stringify(wizardImages);
+  const setType = wizardSetType;
+
+  if (!name) { goToStep(2); return toast('请输入资源集名称'); }
+  if (wizardPicks.length === 0) return toast('请至少选择一个资源或组合');
+
+  const editId = document.getElementById('wizardEditSetId').value || '';
+
+  let setId;
+  if (editId) {
+    // Update existing set
+    await fetch(`${API}/sets/${editId}`, {
+      method: 'PUT', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, scene, creator: '系统', description, copywriting, images, set_type: setType }),
+    });
+    // Clear and re-add items
+    const s = await (await fetch(`${API}/sets/${editId}`)).json();
+    for (const it of (s.items || [])) {
+      await fetch(`${API}/sets/${editId}/items/${it.item_type}/${it.item_id}`, {method: 'DELETE'});
+    }
+    setId = parseInt(editId);
+  } else {
+    // Create new set
+    const res = await fetch(`${API}/sets`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, description, set_type: setType, scene, creator: '系统', copywriting, images }),
+    });
+    const created = await res.json();
+    setId = created.id;
+  }
+
+  // Bulk add items
+  const resourceIds = wizardPicks.filter(p => p.item_type === 'resource').map(p => p.item_id);
+  const comboIds = wizardPicks.filter(p => p.item_type === 'combination').map(p => p.item_id);
+
+  if (resourceIds.length) {
+    await fetch(`${API}/sets/${setId}/items/bulk`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ item_type: 'resource', item_ids: resourceIds, priority: 'medium' }),
+    });
+  }
+  for (const cid of comboIds) {
+    await fetch(`${API}/sets/${setId}/items`, {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ item_type: 'combination', item_id: cid, priority: 'medium' }),
+    });
+  }
+
+  toast('资源集已保存 ✨');
+  closeSetWizard();
+  await loadSets();
+  switchTab('sets');
+}
+
+// Step 3: Resource picker
+function renderStep3LibFilter() {
+  if (wizardSetType === 'combo') {
+    document.getElementById('step3LibFilter').innerHTML = '';
+    return; // No lib filter for combo sets
+  }
+  const container = document.getElementById('step3LibFilter');
+  container.innerHTML = `<div class="lib-filter-row">${libraries.map(lib => {
+    const checked = wizardPickLibFilter.length === 0 || wizardPickLibFilter.includes(lib.id);
+    return `<span class="lib-filter-chip ${checked ? 'checked' : ''}" onclick="toggleStep3Lib(${lib.id})">
+      <span class="chip-dot" style="background:${lib.color}"></span>${lib.name}
+    </span>`;
+  }).join('')}</div>`;
+}
+
+function toggleStep3Lib(id) {
+  const idx = wizardPickLibFilter.indexOf(id);
+  if (idx >= 0) wizardPickLibFilter.splice(idx, 1);
+  else { if (wizardPickLibFilter.length === 0) wizardPickLibFilter = libraries.map(l => l.id); wizardPickLibFilter.push(id); }
+  if (wizardPickLibFilter.length >= libraries.length) wizardPickLibFilter = [];
+  renderStep3LibFilter();
+  renderStep3Picker();
+}
+
+async function renderStep3Picker() {
+  const container = document.getElementById('step3Resources');
+  const q = (document.getElementById('step3Search')?.value || '').toLowerCase();
+
+  if (wizardSetType === 'combo') {
+    // Show combinations — filter by resource count if set
+    let filtered = combinations;
+    if (q) filtered = filtered.filter(c => c.name.toLowerCase().includes(q) || (c.description || '').toLowerCase().includes(q));
+    if (wizardComboResCount > 0) filtered = filtered.filter(c => (c.resource_count || 0) === wizardComboResCount);
+    const pickedIds = wizardPicks.filter(p => p.item_type === 'combination').map(p => p.item_id);
+    container.innerHTML = filtered.map(c => {
+      const picked = pickedIds.includes(c.id);
+      return `<div class="picker-resource ${picked ? 'selected' : ''}">
+        <span>🔗</span>
+        <span class="pr-name">${escHtml(c.name)}</span>
+        <span style="font-size:10px;color:var(--text-muted);">${c.resource_count || 0}个资源 · ${escHtml(c.scene || '')}</span>
+        <button class="pr-add ${picked ? 'added' : ''}" onclick="event.stopPropagation();toggleStep3ComboPick(${c.id}, '${escAttr(c.name)}')">${picked ? '✓' : '+'}</button>
+      </div>`;
+    }).join('');
+  } else {
+    // Show resources from libraries
+    const params = new URLSearchParams();
+    if (q) params.set('search', q);
+    if (wizardPickLibFilter.length) params.set('library_ids', wizardPickLibFilter.join(','));
+    params.set('limit', '200');
+    const res = await fetch(`${API}/resources?${params}`);
+    const allRes = await res.json();
+    const pickedIds = wizardPicks.filter(p => p.item_type === 'resource').map(p => p.item_id);
+
+    container.innerHTML = allRes.map(r => {
+      const picked = pickedIds.includes(r.id);
+      return `<div class="picker-resource ${picked ? 'selected' : ''}">
+        <span>${r.library_icon}</span>
+        <span class="pr-name">${escHtml(r.title)}</span>
+        <span style="font-size:10px;color:var(--text-muted);">${r.library_name}</span>
+        <button class="pr-preview-btn" onclick="event.stopPropagation();previewResource(${r.id})" title="预览">👁</button>
+        <button class="pr-add ${picked ? 'added' : ''}"
+          onclick="event.stopPropagation();toggleStep3ResPick(${r.id}, '${escAttr(r.title)}', '${escAttr(r.library_name)}', '${escAttr(r.library_icon)}', '${escAttr(r.library_color)}')">${picked ? '✓' : '+'}</button>
+      </div>`;
+    }).join('');
+  }
+
+  renderStep3Picks();
+}
+
+function toggleStep3ResPick(id, title, libName, libIcon, libColor) {
+  const idx = wizardPicks.findIndex(p => p.item_type === 'resource' && p.item_id === id);
+  if (idx >= 0) wizardPicks.splice(idx, 1);
+  else wizardPicks.push({ item_type: 'resource', item_id: id, title, lib_name: libName, lib_icon: libIcon, lib_color: libColor });
+  renderStep3Picker();
+}
+
+function toggleStep3ComboPick(id, name) {
+  const idx = wizardPicks.findIndex(p => p.item_type === 'combination' && p.item_id === id);
+  if (idx >= 0) wizardPicks.splice(idx, 1);
+  else wizardPicks.push({ item_type: 'combination', item_id: id, name });
+  renderStep3Picker();
+}
+
+function onWizardComboResCountChange() {
+  wizardComboResCount = parseInt(document.getElementById('wizardComboResCount').value);
+  // Clear existing combo picks that don't match the new count
+  if (wizardComboResCount > 0) {
+    const validIds = combinations.filter(c => (c.resource_count || 0) === wizardComboResCount).map(c => c.id);
+    wizardPicks = wizardPicks.filter(p => p.item_type !== 'combination' || validIds.includes(p.item_id));
+  }
+  renderStep3Picker();
+}
+
+function renderStep3Picks() {
+  document.getElementById('step3Count').textContent = wizardPicks.length;
+  const container = document.getElementById('step3Picks');
+  if (!wizardPicks.length) {
+    container.innerHTML = '<div class="pr-empty">从左侧添加（可拖拽排序）</div>';
+    return;
+  }
+  container.innerHTML = wizardPicks.map((p, i) => {
+    const label = p.item_type === 'combination' ? p.name : p.title;
+    const sub = p.item_type === 'combination' ? '组合' : (p.lib_name || '');
+    const icon = p.item_type === 'combination' ? '🔗' : (p.lib_icon || '📄');
+    const cls = p.item_type === 'combination' ? 'combo-item' : '';
+    return `<div class="picked-item ${cls}" draggable="true"
+      data-pick-idx="${i}"
+      ondragstart="pickDragStart(event)"
+      ondragover="pickDragOver(event)"
+      ondragleave="pickDragLeave(event)"
+      ondrop="pickDrop(event)"
+      ondragend="pickDragEnd(event)">
+      <span class="drag-handle" style="color:var(--text-muted);cursor:grab;font-size:14px;flex-shrink:0;">⋮⋮</span>
+      <span style="font-size:11px;font-weight:700;color:var(--primary);">${i+1}.</span>
+      <span>${icon}</span>
+      <span class="pi-title">${escHtml(label)}</span>
+      ${sub ? `<span style="font-size:10px;color:var(--text-muted);">${sub}</span>` : ''}
+      <span class="pi-remove" onclick="event.stopPropagation(); wizardPicks.splice(${i},1); renderStep3Picker();">✕</span>
+    </div>`;
+  }).join('');
+}
+
+let pickDragSrc = null;
+function pickDragStart(e) {
+  pickDragSrc = e.target.closest('.picked-item');
+  if (pickDragSrc) { pickDragSrc.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
+}
+function pickDragOver(e) {
+  e.preventDefault();
+  const el = e.target.closest('.picked-item');
+  if (el && el !== pickDragSrc) el.classList.add('drag-over');
+}
+function pickDragLeave(e) {
+  e.target.closest('.picked-item')?.classList.remove('drag-over');
+}
+function pickDrop(e) {
+  e.preventDefault();
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  const target = e.target.closest('.picked-item');
+  if (!target || !pickDragSrc || target === pickDragSrc) return;
+
+  const fromIdx = parseInt(pickDragSrc.dataset.pickIdx);
+  const toIdx = parseInt(target.dataset.pickIdx);
+  if (isNaN(fromIdx) || isNaN(toIdx)) return;
+
+  // Reorder wizardPicks
+  const [moved] = wizardPicks.splice(fromIdx, 1);
+  wizardPicks.splice(toIdx, 0, moved);
+
+  // Re-render
+  renderStep3Picker();
+}
+function pickDragEnd(e) {
+  document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging'));
+  document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+  pickDragSrc = null;
+}
+
+function clearStep3Picks() { wizardPicks = []; renderStep3Picker(); }
+
+async function deleteSet(id) {
+  const s = sets.find(x => x.id === id);
+  if (!confirm(`确定删除资源集「${s?.name || id}」？此操作不可撤销。`)) return;
+  await fetch(`${API}/sets/${id}`, {method: 'DELETE'});
+  await loadSets(); toast('已删除');
+}
+
+async function reviewSet(id, action) {
+  const label = action === 'approve' ? '通过' : '驳回';
+  await fetch(`${API}/sets/${id}/review?action=${action}&reviewer=审核员`, {method: 'POST'});
+  await loadSets();
+  toast(`已${label} ✅`);
+}
+
+// ===== Utils =====
+function escHtml(s) {
+  if (!s) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+function escAttr(s) {
+  return String(s).replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 2000);
+}
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closePreview(); closeComboModal(); closeSetWizard(); closeViewSet();
+  }
+});
+
+init();
+</script>
+</body>
+</html>

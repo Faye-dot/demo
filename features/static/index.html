@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>手机银行功能库 v2.2</title>
+<style>
+  :root {
+    --bg: #0f1117; --sidebar-bg: #161822; --surface: #1a1d2a; --surface2: #222533;
+    --border: #2a2d3a; --border-light: #343848;
+    --text: #e4e6f0; --text-secondary: #8b8fa8; --text-muted: #5a5e76;
+    --primary: #818cf8; --primary-light: #1e2140;
+    --danger: #f87171; --danger-light: #2d1b1b;
+    --success: #34d399; --success-light: #1a2d2d;
+    --warning: #fbbf24; --warning-light: #2d2a1a;
+    --shadow: 0 2px 8px rgba(0,0,0,.3); --shadow-lg: 0 8px 32px rgba(0,0,0,.5);
+    --radius: 10px; --radius-sm: 8px; --radius-xs: 6px;
+    --transition: 0.2s cubic-bezier(.4,0,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+    background: var(--bg); color: var(--text); height: 100vh; overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { display: flex; height: 100vh; }
+
+  /* ─── Sidebar ─── */
+  .sidebar {
+    width: 220px; min-width: 220px; background: var(--sidebar-bg);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    padding: 20px 0; z-index: 10; box-shadow: var(--shadow);
+  }
+  .sidebar .logo {
+    font-size: 16px; font-weight: 800; color: var(--primary);
+    padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 8px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sidebar .nav-label {
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    color: var(--text-muted); padding: 12px 20px 6px; letter-spacing: 1px;
+  }
+  .sidebar .nav-btn {
+    display: flex; align-items: center; gap: 10px; width: calc(100% - 16px);
+    margin: 2px 8px; padding: 10px 14px; border: none; background: transparent;
+    border-radius: var(--radius-xs); font-size: 13px; font-weight: 500;
+    color: var(--text-secondary); cursor: pointer; transition: all var(--transition);
+    text-align: left; white-space: nowrap;
+  }
+  .sidebar .nav-btn:hover { background: var(--surface); color: var(--text); }
+  .sidebar .nav-btn.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+  .sidebar .nav-btn .nav-icon { font-size: 16px; width: 20px; text-align: center; }
+
+  /* ─── Main Content ─── */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .tab-content { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+  .tab-content.active { display: flex; }
+
+  /* Toolbar */
+  .toolbar {
+    padding: 16px 24px; border-bottom: 1px solid var(--border);
+    background: var(--surface); display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .toolbar h2 { font-size: 18px; font-weight: 700; }
+  .toolbar-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* Table */
+  .table-wrap { flex: 1; overflow: auto; padding: 0 24px 16px; }
+  table {
+    width: 100%; border-collapse: collapse; font-size: 13px;
+    background: var(--surface); border-radius: var(--radius);
+    overflow: hidden; box-shadow: var(--shadow);
+  }
+  thead { background: var(--sidebar-bg); }
+  th { padding: 12px 16px; text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; white-space: nowrap; border-bottom: 2px solid var(--border); }
+  td { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  tbody tr:hover { background: var(--surface2); }
+  .no-data { text-align: center; padding: 40px; color: var(--text-muted); }
+
+  .badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
+  .badge-native { background: #312e81; color: #a5b4fc; }
+  .badge-h5 { background: #14532d; color: #86efac; }
+  .badge-msy { background: #713f12; color: #fde68a; }
+  .badge-online { background: var(--success-light); color: var(--success); }
+  .badge-offline { background: var(--danger-light); color: var(--danger); }
+  .tag-badge {
+    display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    margin: 1px 2px; font-weight: 500;
+  }
+
+  .btn {
+    padding: 8px 16px; border-radius: var(--radius-xs); border: none;
+    font-size: 13px; font-weight: 600; cursor: pointer; transition: all var(--transition);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .btn-primary { background: var(--primary); color: #0f1117; }
+  .btn-primary:hover { background: #a5b4fc; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-secondary:hover { background: var(--border); }
+  .btn-danger { background: var(--danger); color: #0f1117; }
+  .btn-danger:hover { background: #fca5a5; }
+  .btn-success { background: var(--success); color: #0f1117; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-xs { padding: 3px 8px; font-size: 11px; }
+
+  input, select, textarea {
+    padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius-xs); font-size: 14px; font-family: inherit;
+    background: var(--sidebar-bg); color: var(--text); outline: none;
+    transition: border var(--transition);
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+  input::placeholder, textarea::placeholder { color: var(--text-muted); }
+  .search-box { width: 240px; }
+  select { min-width: 130px; }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 100; backdrop-filter: blur(4px);
+    animation: fadeIn .15s ease;
+  }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg); max-height: 90vh;
+    display: flex; flex-direction: column;
+    animation: slideUp .2s ease; overflow: hidden;
+  }
+  .modal-lg { width: 720px; max-width: 94vw; }
+  .modal-md { width: 500px; max-width: 94vw; }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-header {
+    padding: 18px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .modal-header h2 { font-size: 17px; font-weight: 700; }
+  .modal-close {
+    width: 32px; height: 32px; border-radius: 50%; border: none;
+    background: transparent; cursor: pointer; font-size: 20px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text-muted); transition: all var(--transition);
+  }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+  .modal-body { padding: 24px; overflow-y: auto; flex: 1; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+  .form-group { margin-bottom: 16px; }
+  .form-group label { font-size: 12px; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  .form-group input, .form-group textarea, .form-group select { width: 100%; }
+  .form-group textarea { min-height: 80px; resize: vertical; }
+  .form-row { display: flex; gap: 12px; }
+  .form-row .form-group { flex: 1; margin-bottom: 12px; }
+  .form-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+  /* Placeholder block */
+  .placeholder-block {
+    background: var(--sidebar-bg); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px; margin-top: 12px;
+  }
+  .placeholder-block .ph-title {
+    font-size: 12px; font-weight: 700; color: var(--text);
+    margin-bottom: 4px; display: flex; align-items: center; gap: 6px;
+  }
+  .placeholder-block .ph-hint { font-size: 11px; color: var(--text-muted); margin-bottom: 10px; }
+  .ph-slot {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-xs); padding: 8px 12px;
+  }
+  .ph-slot .ph-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--primary-light); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; flex-shrink: 0;
+  }
+  .ph-slot input { flex: 1; min-width: 0; background: var(--sidebar-bg); }
+  .ph-slot .ph-remove {
+    color: var(--text-muted); cursor: pointer; font-size: 16px;
+    flex-shrink: 0; padding: 2px 4px;
+  }
+  .ph-slot .ph-remove:hover { color: var(--danger); }
+  .ph-add-btn {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 6px 12px; border: 1px dashed var(--border);
+    border-radius: var(--radius-xs); font-size: 12px; cursor: pointer;
+    color: var(--primary); background: transparent;
+    transition: all var(--transition);
+  }
+  .ph-add-btn:hover { border-color: var(--primary); background: var(--primary-light); }
+
+  /* Tag picker */
+  .tag-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-pick {
+    font-size: 12px; padding: 4px 12px; border-radius: 20px;
+    cursor: pointer; user-select: none; transition: all var(--transition);
+    border: 1px solid var(--border); font-weight: 500;
+  }
+  .tag-pick:hover { border-color: var(--primary); }
+  .tag-pick.selected { border-color: currentColor; font-weight: 600; }
+
+  /* Detail modal */
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .detail-item .d-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .detail-item .d-value { font-size: 14px; font-weight: 500; }
+
+  ::-webkit-scrollbar { width: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #3a3d50; border-radius: 10px; }
+  ::-webkit-scrollbar-thumb:hover { background: #5a5e76; }
+
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    padding: 12px 20px; border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text); font-size: 13px;
+    border: 1px solid var(--border); box-shadow: var(--shadow-lg); z-index: 200;
+    animation: slideUp .3s ease;
+  }
+
+  /* QR section */
+  .qr-section {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px; background: var(--sidebar-bg); border-radius: var(--radius-sm);
+    margin: 16px 0; border: 1px solid var(--border);
+  }
+  .qr-section .qr-img { width: 180px; height: 180px; border-radius: 8px; border: 4px solid var(--surface); box-shadow: var(--shadow); flex-shrink: 0; }
+  .qr-section .qr-info { font-size: 12px; color: var(--text-secondary); line-height: 1.8; flex: 1; min-width: 0; }
+  .qr-section .qr-info .qr-link { font-size: 11px; color: var(--primary); word-break: break-all; background: var(--sidebar-bg); padding: 6px 8px; border-radius: 4px; margin-top: 4px; display: block; }
+
+  /* Icon picker */
+  .icon-picker {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px;
+    max-height: 180px; overflow-y: auto; padding: 4px;
+    border: 1px solid var(--border); border-radius: var(--radius-xs); background: var(--sidebar-bg);
+  }
+  .icon-pick {
+    width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+    font-size: 22px; cursor: pointer; border-radius: var(--radius-xs);
+    border: 2px solid transparent; transition: all var(--transition);
+    background: var(--surface); user-select: none;
+  }
+  .icon-pick:hover { border-color: var(--primary); transform: scale(1.1); }
+  .icon-pick.selected { border-color: var(--primary); background: var(--primary-light); }
+  .icon-current { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; }
+  .icon-current .curr-icon { font-size: 28px; }
+  .icon-current .curr-text { color: var(--text-muted); }
+  .icon-clear { color: var(--primary); cursor: pointer; font-size: 12px; }
+  .icon-clear:hover { text-decoration: underline; }
+
+  /* Generic popup */
+  .popup-box {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow-lg); width: 460px; max-width: 94vw;
+    padding: 24px; text-align: center;
+  }
+  .popup-box h3 { font-size: 16px; margin-bottom: 8px; }
+  .popup-box .popup-hint { font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+  .popup-box .popup-field { margin-bottom: 10px; text-align: left; }
+  .popup-box .popup-field label { display: block; font-size: 11px; font-weight: 600; color: var(--text-secondary); margin-bottom: 3px; }
+  .popup-box .popup-field input {
+    width: 100%; padding: 9px 12px; border: 1px solid var(--border);
+    border-radius: var(--radius-xs); font-size: 14px; text-align: left;
+  }
+  .popup-box .popup-actions { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+  .popup-box .popup-qr { margin-top: 16px; }
+  .popup-box .popup-qr img { width: 180px; height: 180px; border-radius: 8px; border: 4px solid var(--surface); box-shadow: var(--shadow); }
+  .popup-box .popup-qr .popup-link { font-size: 11px; color: var(--primary); word-break: break-all; margin-top: 8px; }
+  .popup-box .popup-back { font-size: 12px; color: var(--primary); cursor: pointer; margin-top: 12px; display: inline-block; }
+  .popup-box .popup-back:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="logo">🏦 功能库</div>
+    <div class="nav-label">管理</div>
+    <button class="nav-btn active" onclick="switchTab('features')"><span class="nav-icon">📋</span> 功能列表</button>
+    <button class="nav-btn" onclick="switchTab('tags')"><span class="nav-icon">🏷️</span> 标签管理</button>
+    <button class="nav-btn" onclick="switchTab('modules')"><span class="nav-icon">📦</span> 模块管理</button>
+    <div class="nav-label">审计</div>
+    <button class="nav-btn" onclick="switchTab('logs')"><span class="nav-icon">📝</span> 操作日志</button>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Tab: Features -->
+    <div id="tab-features" class="tab-content active">
+      <div class="toolbar">
+        <h2>功能列表</h2>
+        <div class="toolbar-right">
+          <input class="search-box" placeholder="🔍 搜索功能名称..." oninput="debounceSearch()" id="featureSearch">
+          <select onchange="loadFeatures()" id="channelFilter">
+            <option value="">全部渠道</option><option value="native">手机银行native</option>
+            <option value="h5">H5链接</option><option value="msy">码上赢</option>
+          </select>
+          <select onchange="loadFeatures()" id="statusFilter">
+            <option value="">全部状态</option><option value="online">已上线</option><option value="offline">已下线</option>
+          </select>
+          <button class="btn btn-primary" onclick="openFeatureModal()">＋ 新增功能</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>ID</th><th>功能名称</th><th>跳转渠道</th><th>简介</th><th>标签</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="featuresTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Tab: Tags -->
+    <div id="tab-tags" class="tab-content">
+      <div class="toolbar"><h2>标签管理</h2><div class="toolbar-right"><select onchange="loadTags()" id="tagScenarioFilter"><option value="">全部场景</option><option value="功能标签">功能标签</option><option value="活动标签">活动标签</option><option value="资源集标签">资源集标签</option></select><button class="btn btn-primary" onclick="openTagModal()">＋ 新增标签</button></div></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>业务场景</th><th>标签名称</th><th>颜色</th><th>关联功能数</th><th>创建时间</th><th>操作</th></tr></thead>
+        <tbody id="tagsTableBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Tab: Modules -->
+    <div id="tab-modules" class="tab-content">
+      <div class="toolbar"><h2>模块管理</h2><button class="btn btn-primary" onclick="openModuleModal()">＋ 新增模块</button></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>ID</th><th>名称</th><th>编码</th><th>描述</th><th>排序</th><th>创建时间</th><th>操作</th></tr></thead>
+        <tbody id="modulesTableBody"></tbody></table>
+      </div>
+    </div>
+
+    <!-- Tab: Logs -->
+    <div id="tab-logs" class="tab-content">
+      <div class="toolbar"><h2>操作日志</h2></div>
+      <div class="table-wrap">
+        <table><thead><tr><th>时间</th><th>功能</th><th>操作</th><th>操作人</th><th>变更内容</th></tr></thead>
+        <tbody id="logsTableBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Feature Form Modal -->
+<div class="modal-overlay" id="featureModal" style="display:none">
+  <div class="modal modal-lg">
+    <div class="modal-header"><h2 id="featureModalTitle">新增功能</h2><button class="modal-close" onclick="closeModal('featureModal')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="featId">
+      <div class="form-row">
+        <div class="form-group"><label>功能名称 *</label><input id="featName" maxlength="30" placeholder="最多30字"></div>
+        <div class="form-group">
+          <label>跳转渠道 *</label>
+          <select id="featChannel" onchange="onChannelChange()">
+            <option value="native">手机银行native</option>
+            <option value="h5">H5链接</option>
+            <option value="msy">码上赢</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group"><label>功能简介 *</label><textarea id="featDesc" maxlength="200" placeholder="最多200字"></textarea></div>
+      <div class="form-group" id="fgChannelParams">
+        <label>渠道参数 *</label><input id="featChannelParams" placeholder="例如：ccb://function/transfer">
+        <div class="form-hint">💡 系统会拼接完整功能链接，请到功能详情页查看</div>
+      </div>
+      <div class="form-group" id="fgLink">
+        <label>功能链接 *</label><input id="featLink" placeholder="https://m.ccb.com/...">
+      </div>
+      <div id="fgPlaceholders" class="placeholder-block" style="display:none">
+        <div class="ph-title">📎 特殊埋点信息采集</div>
+        <div class="ph-hint">1️⃣若不输入，则默认没有特殊埋点采集需求；2️⃣若要采集，请输入要采集的埋点占位符参数字段和名称，如UserID/柜员号、ChannelID/投放渠道</div>
+        <div id="phSlots"></div>
+        <button class="ph-add-btn" onclick="addPlaceholderSlot()" style="margin-top:8px">➕ 添加参数</button>
+      </div>
+      <div class="form-group" id="fgMsyProductId" style="display:none">
+        <label>码上赢产品ID *</label><input id="featMsyProductId" placeholder="例如：LC20260001">
+      </div>
+      <div class="form-group"><label>业务标签</label><div class="tag-picker" id="tagPicker"></div></div>
+      <div class="form-group">
+        <label>功能图标</label>
+        <div class="icon-current" id="iconCurrent">
+          <span class="curr-icon" id="iconCurrPreview">📱</span><span class="curr-text" id="iconCurrText">未选择</span>
+          <span class="icon-clear" onclick="selectIcon('')" id="iconClear" style="display:none">清除</span>
+        </div>
+        <div class="icon-picker" id="iconPicker"></div>
+        <input type="hidden" id="featIcon">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('featureModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveFeature()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Feature Detail Modal -->
+<div class="modal-overlay" id="detailModal" style="display:none">
+  <div class="modal modal-lg">
+    <div class="modal-header"><h2 id="detailTitle">功能详情</h2><button class="modal-close" onclick="closeModal('detailModal')">✕</button></div>
+    <div class="modal-body" id="detailBody"></div>
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('detailModal')">关闭</button></div>
+  </div>
+</div>
+
+<!-- Tag Form Modal -->
+<div class="modal-overlay" id="tagModal" style="display:none">
+  <div class="modal modal-md">
+    <div class="modal-header"><h2 id="tagModalTitle">新增标签</h2><button class="modal-close" onclick="closeModal('tagModal')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="tagId">
+      <div class="form-row">
+        <div class="form-group"><label>业务场景 *</label><select id="tagScenario"><option value="功能标签">功能标签</option><option value="活动标签">活动标签</option><option value="资源集标签">资源集标签</option></select></div>
+        <div class="form-group"><label>标签名称 *</label><input id="tagName" maxlength="10" placeholder="最多10字"></div>
+      </div>
+      <div class="form-group"><label>颜色</label><input type="color" id="tagColor" value="#818cf8"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('tagModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveTag()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Module Form Modal -->
+<div class="modal-overlay" id="moduleModal" style="display:none">
+  <div class="modal modal-md">
+    <div class="modal-header"><h2 id="moduleModalTitle">新增模块</h2><button class="modal-close" onclick="closeModal('moduleModal')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="modId">
+      <div class="form-group"><label>名称 *</label><input id="modName" maxlength="20"></div>
+      <div class="form-group"><label>编码 *</label><input id="modCode"></div>
+      <div class="form-group"><label>描述</label><textarea id="modDesc"></textarea></div>
+      <div class="form-group"><label>排序</label><input type="number" id="modSort" value="0"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('moduleModal')">取消</button>
+      <button class="btn btn-primary" onclick="saveModule()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic Popup (msy teller + h5 param input) -->
+<div class="modal-overlay" id="popupOverlay" style="display:none" onclick="event.target===this && closePopup()">
+  <div class="popup-box" id="popupBox"></div>
+</div>
+
+<script>
+// ─── State ───
+let allFeatures = [], allTags = [], allModules = [];
+let placeholderSlots = [];
+
+const ICON_LIBRARY = [
+  '💰','💳','🏦','📊','📈','📉','💵','🔄','🛒','📱',
+  '🏠','🚗','🎓','💊','✈️','🎁','📋','🔐','⭐','💎',
+  '🏥','📞','🎯','🛡️','🏪','🎮','🔔','🗂️','📝','💼',
+  '🚀','🎪','🏛️','📦','🎵','📡','🖥️','🔧','🎨','🏆',
+];
+
+document.addEventListener('DOMContentLoaded', () => { loadFeatures(); loadTags(); loadModules(); });
+
+// ─── Tab Switching ───
+function switchTab(tab) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`.nav-btn[onclick*="${tab}"]`).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'features') loadFeatures();
+  if (tab === 'tags') loadTags();
+  if (tab === 'modules') loadModules();
+  if (tab === 'logs') loadLogs();
+}
+
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2500);
+}
+
+// ─── Features ───
+let searchTimer;
+function debounceSearch() { clearTimeout(searchTimer); searchTimer = setTimeout(loadFeatures, 300); }
+
+async function loadFeatures() {
+  const params = new URLSearchParams();
+  const s = document.getElementById('featureSearch').value;
+  const ch = document.getElementById('channelFilter').value;
+  const st = document.getElementById('statusFilter').value;
+  if (s) params.set('search', s);
+  if (ch) params.set('channel', ch);
+  if (st) params.set('status', st);
+  const res = await fetch('/api/features?' + params);
+  allFeatures = await res.json();
+  renderFeaturesTable();
+}
+
+function renderFeaturesTable() {
+  const tbody = document.getElementById('featuresTableBody');
+  if (!allFeatures.length) { tbody.innerHTML = '<tr><td colspan="8" class="no-data">暂无数据</td></tr>'; return; }
+  const chanLabels = { native: '手机银行native', h5: 'H5链接', msy: '码上赢' };
+  const chanBadges = { native: 'badge-native', h5: 'badge-h5', msy: 'badge-msy' };
+  tbody.innerHTML = allFeatures.map(f => `
+    <tr>
+      <td>${f.id}</td>
+      <td style="font-weight:600;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.name)}">${f.icon ? f.icon + ' ' : ''}${esc(f.name)}</td>
+      <td><span class="badge ${chanBadges[f.channel] || 'badge-native'}">${chanLabels[f.channel] || f.channel}</span></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(f.description)}">${esc(f.description)}</td>
+      <td>${(f.tags || []).map(t => `<span class="tag-badge" style="background:${t.color}22;color:${t.color}">${esc(t.name)}</span>`).join('')}</td>
+      <td><span class="badge ${f.status === 'online' ? 'badge-online' : 'badge-offline'}">${f.status === 'online' ? '已上线' : '已下线'}</span></td>
+      <td style="color:var(--text-muted);font-size:12px">${f.created_at?.slice(0,10) || ''}</td>
+      <td style="display:flex;gap:4px">
+        <button class="btn btn-xs btn-secondary" onclick="viewFeature(${f.id})">查看</button>
+        <button class="btn btn-xs btn-secondary" onclick="editFeature(${f.id})">编辑</button>
+        <button class="btn btn-xs ${f.status==='online'?'btn-secondary':'btn-success'}" onclick="toggleFeature(${f.id})">${f.status==='online'?'下线':'上线'}</button>
+        <button class="btn btn-xs btn-danger" onclick="deleteFeature(${f.id})">删除</button>
+      </td>
+    </tr>`).join('');
+}
+
+// ─── Feature Form ───
+function openFeatureModal(feat = null) {
+  document.getElementById('featId').value = feat ? feat.id : '';
+  document.getElementById('featureModalTitle').textContent = feat ? '编辑功能' : '新增功能';
+  document.getElementById('featName').value = feat ? feat.name : '';
+  document.getElementById('featDesc').value = feat ? feat.description : '';
+  document.getElementById('featChannel').value = feat ? feat.channel : 'native';
+  document.getElementById('featLink').value = feat ? feat.link : '';
+  document.getElementById('featChannelParams').value = feat ? feat.channel_params : '';
+  document.getElementById('featMsyProductId').value = feat ? feat.msy_product_id : '';
+  document.getElementById('featIcon').value = feat ? feat.icon : '';
+  placeholderSlots = feat && feat.h5_placeholders ? JSON.parse(feat.h5_placeholders) : [{param:'', name:''}];
+  renderPlaceholderSlots();
+  renderIconPicker(feat ? feat.icon : '📱');
+  renderTagPicker(feat ? feat.tags || [] : []);
+  onChannelChange();
+  document.getElementById('featureModal').style.display = 'flex';
+}
+
+function editFeature(id) { const f = allFeatures.find(x => x.id === id); if (f) openFeatureModal(f); }
+
+// ─── Detail View ───
+async function viewFeature(id) {
+  const res = await fetch('/api/features/' + id);
+  const f = await res.json();
+  const chanLabels = { native: '手机银行native', h5: 'H5链接', msy: '码上赢' };
+  const tagsHtml = (f.tags || []).map(t => `<span class="tag-badge" style="background:${t.color}22;color:${t.color}" title="${esc(t.scenario || '')}">${esc(t.name)}</span>`).join(' ') || '无';
+  const iconHtml = f.icon ? `<span style="font-size:32px">${esc(f.icon)}</span>` : '—';
+
+  let channelSpecific = '', qrHtml = '';
+
+  if (f.channel === 'native') {
+    const link = f.channel_params || '';
+    channelSpecific = `<div class="detail-item"><div class="d-label">渠道参数</div><div class="d-value">${esc(link)}</div></div>
+      <div class="detail-item"><div class="d-label">完整功能链接</div><div class="d-value" style="color:var(--primary)">${esc(link || '—')}</div></div>`;
+    if (link) qrHtml = buildQrSection(link);
+  } else if (f.channel === 'h5') {
+    const slots = JSON.parse(f.h5_placeholders || '[]');
+    let slotsHtml = slots.length ? slots.map((s,i) => `<div style="font-size:12px;padding:3px 0">参数${i+1}: <b>${esc(s.param || '')}</b> → ${esc(s.name || '')}</div>`).join('') : '未配置';
+    channelSpecific = `<div class="detail-item"><div class="d-label">H5链接</div><div class="d-value" style="word-break:break-all">${esc(f.link || '')}</div></div>
+      <div class="detail-item"><div class="d-label">占位符参数 (${slots.length}个)</div><div class="d-value">${slotsHtml}</div></div>`;
+    if (slots.length) {
+      // Show a "generate preview" button instead of auto QR
+      channelSpecific += `<div class="detail-item" style="grid-column:1/-1"><div class="d-label">链接预览</div><div class="d-value">
+        <button class="btn btn-sm btn-primary" onclick="openH5Preview(${f.id})">📱 生成预览二维码</button>
+      </div></div>`;
+    }
+  } else if (f.channel === 'msy') {
+    channelSpecific = `<div class="detail-item"><div class="d-label">码上赢产品ID</div><div class="d-value">${esc(f.msy_product_id || '')}</div></div>
+      <div class="detail-item"><div class="d-label">推荐链接预览</div><div class="d-value">
+        ${f.msy_product_id ? `<button class="btn btn-sm btn-primary" onclick="openMsyTeller('${esc(f.msy_product_id)}')">📱 码上赢链接预览</button>` : '—'}
+      </div></div>`;
+  }
+
+  document.getElementById('detailTitle').textContent = f.name;
+  document.getElementById('detailBody').innerHTML = `
+    <div class="detail-grid">
+      <div class="detail-item"><div class="d-label">功能名称</div><div class="d-value">${esc(f.name)}</div></div>
+      <div class="detail-item"><div class="d-label">跳转渠道</div><div class="d-value">${chanLabels[f.channel] || f.channel}</div></div>
+      <div class="detail-item" style="grid-column:1/-1"><div class="d-label">简介</div><div class="d-value">${esc(f.description) || '—'}</div></div>
+      ${channelSpecific}
+      <div class="detail-item"><div class="d-label">业务标签</div><div class="d-value">${tagsHtml}</div></div>
+      <div class="detail-item"><div class="d-label">图标</div><div class="d-value">${iconHtml}</div></div>
+      <div class="detail-item"><div class="d-label">状态</div><div class="d-value"><span class="badge ${f.status==='online'?'badge-online':'badge-offline'}">${f.status==='online'?'已上线':'已下线'}</span></div></div>
+      <div class="detail-item"><div class="d-label">创建人</div><div class="d-value">${esc(f.created_by || '—')}</div></div>
+      <div class="detail-item"><div class="d-label">创建时间</div><div class="d-value">${f.created_at || ''}</div></div>
+      <div class="detail-item"><div class="d-label">最后修改</div><div class="d-value">${f.updated_at || ''}</div></div>
+    </div>
+    ${qrHtml}
+  `;
+  document.getElementById('detailModal').style.display = 'flex';
+}
+
+function buildQrSection(link) {
+  return `<div class="qr-section">
+    <img class="qr-img" src="${qrUrl(link)}" alt="扫码预览" onerror="this.style.display='none'">
+    <div class="qr-info">
+      <div style="font-weight:600;margin-bottom:4px">📱 扫码预览</div>
+      <div style="font-size:11px;color:var(--text-muted)">使用手机银行扫描二维码可直接跳转到对应功能页面</div>
+      <span class="qr-link">${esc(link)}</span>
+    </div>
+  </div>`;
+}
+
+// ─── Save ───
+async function saveFeature() {
+  const id = document.getElementById('featId').value;
+  const ch = document.getElementById('featChannel').value;
+  const body = {
+    name: document.getElementById('featName').value.trim(),
+    description: document.getElementById('featDesc').value.trim(),
+    channel: ch,
+    link: ch === 'h5' ? document.getElementById('featLink').value.trim() : '',
+    channel_params: ch === 'native' ? document.getElementById('featChannelParams').value.trim() : '',
+    h5_placeholders: ch === 'h5' ? JSON.stringify(placeholderSlots.filter(s => s.param || s.name)) : '[]',
+    msy_product_id: ch === 'msy' ? document.getElementById('featMsyProductId').value.trim() : '',
+    icon: document.getElementById('featIcon').value.trim(),
+    tag_ids: getSelectedTagIds(),
+    updated_by: 'admin', created_by: 'admin',
+  };
+  if (!body.name || !body.description) { toast('请填写功能名称和简介'); return; }
+  if (ch === 'msy' && !body.msy_product_id) { toast('码上赢渠道必须填写产品ID'); return; }
+  if (ch === 'native' && !body.channel_params) { toast('手机银行native必须填写渠道参数'); return; }
+  if (ch === 'h5' && !body.link) { toast('H5链接必须填写功能链接'); return; }
+  const method = id ? 'PUT' : 'POST';
+  const url = id ? `/api/features/${id}` : '/api/features';
+  const res = await fetch(url, { method, headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!res.ok) { const e = await res.json(); toast(e.detail || '保存失败'); return; }
+  closeModal('featureModal');
+  toast(id ? '已更新' : '已创建');
+  loadFeatures();
+}
+
+async function toggleFeature(id) { await fetch(`/api/features/${id}/toggle`, { method: 'POST' }); toast('状态已切换'); loadFeatures(); }
+async function deleteFeature(id) { if (!confirm('确定删除？')) return; await fetch(`/api/features/${id}`, { method: 'DELETE' }); toast('已删除'); loadFeatures(); }
+
+// ─── Channel-driven form ───
+function onChannelChange() {
+  const ch = document.getElementById('featChannel').value;
+  document.getElementById('fgLink').style.display = ch === 'h5' ? '' : 'none';
+  document.getElementById('fgChannelParams').style.display = ch === 'native' ? '' : 'none';
+  document.getElementById('fgPlaceholders').style.display = ch === 'h5' ? '' : 'none';
+  document.getElementById('fgMsyProductId').style.display = ch === 'msy' ? '' : 'none';
+}
+
+// ─── Placeholder Slots ───
+function renderPlaceholderSlots() {
+  const container = document.getElementById('phSlots');
+  container.innerHTML = placeholderSlots.map((s, i) => `
+    <div class="ph-slot">
+      <div class="ph-num">${i + 1}</div>
+      <input placeholder="占位参数（如 channelID）" value="${esc(s.param || '')}" oninput="updateSlot(${i},'param',this.value)" style="flex:1">
+      <input placeholder="参数名称（如 渠道）" value="${esc(s.name || '')}" oninput="updateSlot(${i},'name',this.value)" style="flex:1.5">
+      <span class="ph-remove" onclick="removeSlot(${i})" title="删除">✕</span>
+    </div>
+  `).join('');
+}
+
+function addPlaceholderSlot() { placeholderSlots.push({ param: '', name: '' }); renderPlaceholderSlots(); }
+function removeSlot(i) { if (placeholderSlots.length <= 1) { toast('至少保留一个参数槽位'); return; } placeholderSlots.splice(i, 1); renderPlaceholderSlots(); }
+function updateSlot(i, field, value) { placeholderSlots[i][field] = value; }
+
+// ─── Tag Picker ───
+function renderTagPicker(selectedTags = []) {
+  const container = document.getElementById('tagPicker');
+  container.dataset.selected = JSON.stringify(selectedTags.map(t => t.id));
+
+  // Group by scenario
+  const scenarios = ['功能标签', '活动标签', '资源集标签'];
+  let html = '';
+  for (const sc of scenarios) {
+    const scenarioTags = allTags.filter(t => t.scenario === sc);
+    if (!scenarioTags.length) continue;
+    html += `<div style="font-size:11px;font-weight:700;color:var(--text-muted);margin:8px 0 4px;width:100%">${sc}</div>`;
+    html += scenarioTags.map(t => `
+      <span class="tag-pick ${selectedTags.some(st => st.id === t.id) ? 'selected' : ''}"
+            style="color:${t.color};${selectedTags.some(st => st.id === t.id) ? 'border-color:'+t.color+';background:'+t.color+'22;' : ''}"
+            onclick="toggleTagPick(this, ${t.id}, '${t.color}')">${esc(t.name)}</span>
+    `).join('');
+  }
+  container.innerHTML = html;
+}
+function toggleTagPick(el, id, color) {
+  let ids = JSON.parse(document.getElementById('tagPicker').dataset.selected);
+  if (ids.includes(id)) { ids = ids.filter(x => x !== id); el.classList.remove('selected'); el.style.borderColor = ''; el.style.background = ''; }
+  else { ids.push(id); el.classList.add('selected'); el.style.borderColor = color; el.style.background = color + '22'; }
+  document.getElementById('tagPicker').dataset.selected = JSON.stringify(ids);
+}
+function getSelectedTagIds() { return JSON.parse(document.getElementById('tagPicker').dataset.selected || '[]'); }
+
+// ─── Tags ───
+async function loadTags() {
+  const scenario = document.getElementById('tagScenarioFilter')?.value || '';
+  const params = scenario ? '?scenario=' + encodeURIComponent(scenario) : '';
+  const res = await fetch('/api/tags' + params); allTags = await res.json();
+  const tbody = document.getElementById('tagsTableBody');
+  if (!allTags.length) { tbody.innerHTML = '<tr><td colspan="6" class="no-data">暂无标签</td></tr>'; return; }
+  const scenarioBadges = { '功能标签': 'badge-native', '活动标签': 'badge-h5', '资源集标签': 'badge-msy' };
+  tbody.innerHTML = allTags.map(t => `
+    <tr>
+      <td><span class="badge ${scenarioBadges[t.scenario] || 'badge-native'}">${esc(t.scenario || '功能标签')}</span></td>
+      <td><span class="tag-badge" style="background:${t.color}22;color:${t.color};font-size:13px;padding:4px 12px">${esc(t.name)}</span></td>
+      <td><span style="display:inline-block;width:20px;height:20px;border-radius:4px;background:${t.color};vertical-align:middle"></span> ${t.color}</td>
+      <td>${t.feature_count}</td>
+      <td style="color:var(--text-muted);font-size:12px">${t.created_at?.slice(0,10) || ''}</td>
+      <td><button class="btn btn-xs btn-secondary" onclick="openTagModal(${t.id})">编辑</button> <button class="btn btn-xs btn-danger" onclick="deleteTag(${t.id})">删除</button></td>
+    </tr>`).join('');
+}
+function openTagModal(id = null) {
+  document.getElementById('tagId').value = id || '';
+  document.getElementById('tagModalTitle').textContent = id ? '编辑标签' : '新增标签';
+  const t = id ? allTags.find(x => x.id === id) : null;
+  document.getElementById('tagScenario').value = t ? (t.scenario || '功能标签') : '功能标签';
+  document.getElementById('tagName').value = t ? t.name : '';
+  document.getElementById('tagColor').value = t ? t.color : '#818cf8';
+  document.getElementById('tagModal').style.display = 'flex';
+}
+async function saveTag() {
+  const id = document.getElementById('tagId').value;
+  const body = { name: document.getElementById('tagName').value.trim(), scenario: document.getElementById('tagScenario').value, color: document.getElementById('tagColor').value };
+  if (!body.name) { toast('请填写标签名称'); return; }
+  const url = id ? `/api/tags/${id}` : '/api/tags';
+  const res = await fetch(url, { method: id ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!res.ok) { const e = await res.json(); toast(e.detail || '保存失败'); return; }
+  closeModal('tagModal'); toast(id ? '已更新' : '已创建'); loadTags();
+}
+async function deleteTag(id) { if (!confirm('确定删除？将解除所有功能关联。')) return; await fetch(`/api/tags/${id}`, { method: 'DELETE' }); toast('已删除'); loadTags(); }
+
+// ─── Modules ───
+async function loadModules() {
+  const res = await fetch('/api/modules'); allModules = await res.json();
+  const tbody = document.getElementById('modulesTableBody');
+  if (!allModules.length) { tbody.innerHTML = '<tr><td colspan="6" class="no-data">暂无模块</td></tr>'; return; }
+  tbody.innerHTML = allModules.map(m => `
+    <tr>
+      <td>${m.id}</td><td style="font-weight:600">${esc(m.name)}</td>
+      <td><code style="background:var(--sidebar-bg);padding:2px 6px;border-radius:4px;font-size:12px;color:var(--primary)">${esc(m.code)}</code></td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${esc(m.description)}</td>
+      <td>${m.sort_order}</td>
+      <td style="color:var(--text-muted);font-size:12px">${m.created_at?.slice(0,10) || ''}</td>
+      <td><button class="btn btn-xs btn-secondary" onclick="openModuleModal(${m.id})">编辑</button> <button class="btn btn-xs btn-danger" onclick="deleteModule(${m.id})">删除</button></td>
+    </tr>`).join('');
+}
+function openModuleModal(id = null) {
+  document.getElementById('modId').value = id || '';
+  document.getElementById('moduleModalTitle').textContent = id ? '编辑模块' : '新增模块';
+  const m = id ? allModules.find(x => x.id === id) : null;
+  document.getElementById('modName').value = m ? m.name : '';
+  document.getElementById('modCode').value = m ? m.code : '';
+  document.getElementById('modDesc').value = m ? m.description : '';
+  document.getElementById('modSort').value = m ? m.sort_order : 0;
+  document.getElementById('moduleModal').style.display = 'flex';
+}
+async function saveModule() {
+  const id = document.getElementById('modId').value;
+  const body = { name: document.getElementById('modName').value.trim(), code: document.getElementById('modCode').value.trim(), description: document.getElementById('modDesc').value.trim(), sort_order: parseInt(document.getElementById('modSort').value) || 0 };
+  if (!body.name || !body.code) { toast('请填写名称和编码'); return; }
+  const url = id ? `/api/modules/${id}` : '/api/modules';
+  const res = await fetch(url, { method: id ? 'PUT' : 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+  if (!res.ok) { const e = await res.json(); toast(e.detail || '保存失败'); return; }
+  closeModal('moduleModal'); toast(id ? '已更新' : '已创建'); loadModules();
+}
+async function deleteModule(id) { if (!confirm('确定删除？')) return; await fetch(`/api/modules/${id}`, { method: 'DELETE' }); toast('已删除'); loadModules(); }
+
+// ─── Logs ───
+async function loadLogs() {
+  const res = await fetch('/api/logs?limit=100'); const logs = await res.json();
+  const labels = { create: '创建', update: '更新', delete: '删除', online: '上线', offline: '下线' };
+  const tbody = document.getElementById('logsTableBody');
+  if (!logs.length) { tbody.innerHTML = '<tr><td colspan="5" class="no-data">暂无日志</td></tr>'; return; }
+  tbody.innerHTML = logs.map(l => `
+    <tr>
+      <td style="color:var(--text-muted);font-size:12px">${l.created_at || ''}</td>
+      <td style="font-weight:500">${esc(l.feature_name || '(已删除)')}</td>
+      <td>${labels[l.action] || l.action}</td>
+      <td>${esc(l.operator || '—')}</td>
+      <td style="font-size:12px;color:var(--text-secondary)">${esc(l.changes || '—')}</td>
+    </tr>`).join('');
+}
+
+// ─── Modal ───
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+// ─── Icon Picker ───
+function renderIconPicker(selected) {
+  document.getElementById('iconPicker').innerHTML = ICON_LIBRARY.map(icon =>
+    `<span class="icon-pick ${icon === selected ? 'selected' : ''}" onclick="selectIcon('${icon}')" title="${icon}">${icon}</span>`
+  ).join('');
+  updateIconPreview(selected);
+}
+function selectIcon(icon) {
+  document.getElementById('featIcon').value = icon; updateIconPreview(icon);
+  document.querySelectorAll('.icon-pick').forEach(el => el.classList.toggle('selected', el.textContent === icon));
+}
+function updateIconPreview(icon) {
+  document.getElementById('iconCurrPreview').textContent = icon || '📱';
+  document.getElementById('iconCurrText').textContent = icon ? '已选择' : '未选择';
+  document.getElementById('iconClear').style.display = icon ? '' : 'none';
+}
+
+// ─── QR ───
+function qrUrl(link) { return 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(link); }
+
+// ─── Popup (通用：msy teller + h5 param input) ───
+let _popupData = {};
+
+function closePopup() { document.getElementById('popupOverlay').style.display = 'none'; }
+
+// --- Msy Teller ---
+function openMsyTeller(productId) {
+  _popupData = { type: 'msy', productId };
+  document.getElementById('popupBox').innerHTML = `
+    <h3>📱 码上赢链接预览</h3>
+    <div class="popup-hint">请输入柜员号以生成完整推荐链接</div>
+    <input id="popInput1" placeholder="柜员号" onkeydown="if(event.key==='Enter')genMsyQr()">
+    <div class="popup-actions">
+      <button class="btn btn-secondary" onclick="closePopup()">取消</button>
+      <button class="btn btn-primary" onclick="genMsyQr()">继续 →</button>
+    </div>`;
+  document.getElementById('popupOverlay').style.display = 'flex';
+  setTimeout(() => document.getElementById('popInput1')?.focus(), 100);
+}
+
+function genMsyQr() {
+  const teller = document.getElementById('popInput1').value.trim();
+  if (!teller) { toast('请输入柜员号'); return; }
+  const link = `https://m.ccb.com/msy/recommend?productId=${_popupData.productId}&tellerNo=${encodeURIComponent(teller)}`;
+  showQrResult('码上赢链接预览', `产品ID: ${esc(_popupData.productId)} | 柜员号: ${esc(teller)}`, link, backToMsyInput);
+}
+function backToMsyInput() { openMsyTeller(_popupData.productId); }
+
+// --- H5 Preview ---
+function openH5Preview(featureId) {
+  const f = allFeatures.find(x => x.id === featureId);
+  if (!f) { toast('功能数据未加载'); return; }
+  const slots = JSON.parse(f.h5_placeholders || '[]');
+  if (!slots.length) { toast('未配置占位符参数'); return; }
+  _popupData = { type: 'h5', baseLink: f.link, slots, featureId };
+
+  const fieldsHtml = slots.map((s, i) => `
+    <div class="popup-field">
+      <label>${esc(s.name || '参数' + (i+1))} (${esc(s.param || '?')})</label>
+      <input id="popH5Field${i}" placeholder="请输入${esc(s.name || s.param || '值')}">
+    </div>
+  `).join('');
+
+  document.getElementById('popupBox').innerHTML = `
+    <h3>📱 H5链接预览</h3>
+    <div class="popup-hint">请输入占位符参数的实际值，以生成预览链接和二维码</div>
+    ${fieldsHtml}
+    <div class="popup-actions">
+      <button class="btn btn-secondary" onclick="closePopup()">取消</button>
+      <button class="btn btn-primary" onclick="genH5Qr()">生成预览 →</button>
+    </div>`;
+  document.getElementById('popupOverlay').style.display = 'flex';
+  if (slots.length) setTimeout(() => document.getElementById('popH5Field0')?.focus(), 100);
+}
+
+function genH5Qr() {
+  const { baseLink, slots } = _popupData;
+  const params = [];
+  const filled = [];
+  for (let i = 0; i < slots.length; i++) {
+    const val = document.getElementById('popH5Field' + i)?.value?.trim();
+    if (val) {
+      params.push(`${encodeURIComponent(slots[i].param || 'p'+i)}=${encodeURIComponent(val)}`);
+      filled.push(`${esc(slots[i].param || 'p'+i)}=${esc(val)}`);
+    }
+  }
+  if (!params.length) { toast('请至少填写一个参数值'); return; }
+  const link = baseLink + (baseLink.includes('?') ? '&' : '?') + params.join('&');
+  const desc = filled.join(', ');
+  showQrResult('H5链接预览', desc, link, () => openH5Preview(_popupData.featureId));
+}
+
+function showQrResult(title, desc, link, backFn) {
+  document.getElementById('popupBox').innerHTML = `
+    <h3>📱 ${esc(title)}</h3>
+    <div class="popup-hint">${esc(desc)}</div>
+    <div class="popup-qr">
+      <img src="${qrUrl(link)}" alt="二维码" onerror="this.style.display='none'">
+      <div class="popup-link">${esc(link)}</div>
+    </div>
+    <span class="popup-back" onclick="(${backFn.toString()})()">← 重新输入</span>`;
+}
+
+// ─── Escape ───
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+</script>
+</body>
+</html>

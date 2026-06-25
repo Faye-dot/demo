@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>线索转化漏斗图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, 'PingFang SC', sans-serif; background: #0f1117; color: #e4e6f0; padding: 32px; display: flex; justify-content: center; }
+  .wrap { max-width: 1000px; width: 100%; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  .sub { color: #8b8fa8; font-size: 14px; margin-bottom: 36px; }
+
+  .funnels { display: flex; gap: 40px; justify-content: center; }
+  .funnel-col { flex: 1; max-width: 420px; text-align: center; }
+  .funnel-col h2 { font-size: 18px; margin-bottom: 20px; }
+
+  .stage { position: relative; margin-bottom: 0; }
+  .stage-bar {
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto; height: 72px; border-radius: 6px;
+    font-size: 21px; font-weight: 800; position: relative; transition: transform .2s;
+    color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.3);
+  }
+  .stage-bar:hover { transform: scale(1.03); }
+  .stage-label {
+    font-size: 17px; font-weight: 700;
+    margin: 8px 0 16px;
+  }
+  .stage-meta { font-size: 13px; color: #8b8fa8; margin-top: -10px; margin-bottom: 2px; }
+
+  .arrow { font-size: 28px; color: #5a5e76; margin: 0 0 8px; line-height: 1; }
+
+  .insights { margin-top: 40px; background: #161822; border: 1px solid #2a2d3a; border-radius: 12px; padding: 24px; }
+  .insights h3 { font-size: 16px; margin-bottom: 14px; color: #fbbf24; }
+  .insight-row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .insight-item { flex: 1; min-width: 200px; }
+  .insight-item .i-num { font-size: 26px; font-weight: 800; }
+  .insight-item .i-label { font-size: 12px; color: #8b8fa8; margin-top: 2px; }
+  .insight-item .i-detail { font-size: 11px; color: #5a5e76; margin-top: 4px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>线索转化漏斗</h1>
+  <div class="sub">所有客户经理 vs 理财经理 | 单位：万条</div>
+
+  <div class="funnels" id="funnels"></div>
+
+  <div class="insights" id="insights"></div>
+</div>
+
+<script>
+const groups = [
+  {
+    name: '所有客户经理',
+    stages: [
+      { label: '线索生成', value: 654.1, color: '#4b5563' },
+      { label: '线索分配', value: 434.6, color: '#6b7280' },
+      { label: '线索已读', value: 12.5,  color: '#9ca3af' },
+    ],
+  },
+  {
+    name: '理财经理',
+    prominent: true,
+    stages: [
+      { label: '线索生成', value: 654.1, color: '#dc2626' },
+      { label: '线索分配', value: 106,   color: '#ef4444' },
+      { label: '线索已读', value: 8.6,   color: '#f87171' },
+    ],
+  },
+];
+
+const maxV = 654.1;
+
+let html = '';
+for (const g of groups) {
+  const emphasis = g.prominent ? ' style="border:2px solid #ef4444;border-radius:14px;padding:20px;background:#1a1015"' : ' style="border:2px solid #4b5563;border-radius:14px;padding:20px;background:#111318"';
+  html += `<div class="funnel-col"${emphasis}><h2>${g.name}</h2>`;
+  for (let i = 0; i < g.stages.length; i++) {
+    const s = g.stages[i];
+    const ratio = s.value / maxV;
+    const wPct = Math.max(ratio * 100, 18);
+    const dropPct = i > 0 ? Math.round((1 - s.value/g.stages[i-1].value)*100) : 0;
+    // Read rate (for the last stage)
+    const readRate = i === 2 ? Math.round(s.value/g.stages[1].value*10000)/100 : null;
+
+    html += `<div class="stage-bar" style="width:${wPct}%;background:${s.color}">
+      ${s.value.toLocaleString()} 万
+    </div>`;
+    html += `<div class="stage-label">${s.label}</div>`;
+    if (i > 0) {
+      html += `<div class="stage-meta">↓ 流失 ${dropPct}%（${(g.stages[i-1].value - s.value).toLocaleString()} 万）</div>`;
+    }
+    if (readRate !== null) {
+      html += `<div class="stage-meta" style="color:#fbbf24;font-size:16px;font-weight:800;margin-top:2px">📊 已读转化率：<span style="font-size:22px;color:#fbbf24">${readRate}%</span></div>`;
+    }
+    if (i < g.stages.length - 1) {
+      html += `<div class="arrow">▼</div>`;
+    }
+  }
+  html += '</div>';
+}
+document.getElementById('funnels').innerHTML = html;
+
+// Insights
+const a1 = groups[0].stages; // all
+const a2 = groups[1].stages; // financial
+
+const allocRateAll = Math.round(a1[1].value/a1[0].value*100);
+const readRateAll = Math.round(a1[2].value/a1[1].value*100);
+const readRateGenAll = Math.round(a1[2].value/a1[0].value*100);
+
+const allocRateFin = Math.round(a2[1].value/a2[0].value*100);
+const readRateFin = Math.round(a2[2].value/a2[1].value*100);
+const readRateGenFin = Math.round(a2[2].value/a2[0].value*100);
+
+document.getElementById('insights').innerHTML = `
+  <h3>📋 转化对比分析</h3>
+  <div class="insight-row">
+    <div class="insight-item">
+      <div class="i-num" style="color:#7c3aed">${allocRateAll}% vs ${allocRateFin}%</div>
+      <div class="i-label">生成→分配转化率</div>
+      <div class="i-detail">所有经理 434.6万分配，理财经理仅 106万。<br>理财经理分配率仅为总体的 1/4。</div>
+    </div>
+    <div class="insight-item">
+      <div class="i-num" style="color:#ec4899">${readRateAll}% vs ${readRateFin}%</div>
+      <div class="i-label">分配→已读转化率</div>
+      <div class="i-detail">理财经理已读率（${readRateFin}%）<b>远高于</b>总体（${readRateAll}%）。<br>虽然分得少，但阅读更认真。</div>
+    </div>
+    <div class="insight-item">
+      <div class="i-num" style="color:#f59e0b">${readRateGenAll}% vs ${readRateGenFin}%</div>
+      <div class="i-label">端到端转化率（生成→已读）</div>
+      <div class="i-detail">从 654.1 万生成到最终阅读，总体仅 ${readRateGenAll}%，<br>理财经理 ${readRateGenFin}%。整体流失极其严重。</div>
+    </div>
+    <div class="insight-item">
+      <div class="i-num" style="color:#f87171">${(a2[2].value/a1[2].value*100).toFixed(0)}%</div>
+      <div class="i-label">理财经理已读占比</div>
+      <div class="i-detail">理财经理贡献了 8.6 万已读，占总体 12.5 万的<b> 69%</b>。<br>他们是阅读主力军。</div>
+    </div>
+  </div>
+`;
+</script>
+</body>
+</html>
